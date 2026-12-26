@@ -10,8 +10,9 @@ import { PostgresMatchStore } from "./cricket/matchStore.js";
 import { runMigrations } from "./db/migrate.js";
 import { closePool } from "./db/pool.js";
 import { seedDatabase } from "./db/seed.js";
+import { PostgresPushStore, WicketPushService } from "./notifications/pushService.js";
 import { PostgresPredictionStore } from "./predictions/store.js";
-import { InMemoryEventBus } from "./realtime/pubsub.js";
+import { createEventBus } from "./realtime/redisBus.js";
 import { MatchWebSocketHub } from "./realtime/wsHub.js";
 import { BallSimulatorService } from "./simulator/service.js";
 
@@ -20,9 +21,10 @@ async function bootstrap() {
   const predictionStore = new PostgresPredictionStore();
   const chatStore = new PostgresChatStore();
   const summaryStore = new PostgresInningsSummaryStore();
+  const pushService = new WicketPushService(new PostgresPushStore());
   const llm = new MultiProviderLlmClient();
   const simulator = new BallSimulatorService(matchStore);
-  const eventBus = new InMemoryEventBus();
+  const eventBus = await createEventBus(env.redisUrl);
 
   let wsHub!: MatchWebSocketHub;
   const app = createApp({
@@ -30,11 +32,17 @@ async function bootstrap() {
     predictionStore,
     chatStore,
     summaryStore,
+    pushService,
     llm,
     simulator,
     onChatMessage: async (matchId, message) => {
       await wsHub.publishChat(matchId, message);
     },
+    getRuntimeStats: () => ({
+      instanceId: env.instanceId,
+      busKind: wsHub.getBusKind(),
+      wsConnections: wsHub.getConnectionCount(),
+    }),
   });
   const server = http.createServer(app);
   wsHub = new MatchWebSocketHub(server, matchStore, {
@@ -44,10 +52,20 @@ async function bootstrap() {
 
   simulator.setHooks({
     onBallRecorded: async (ball) => {
-      // 1. Broadcast ball immediately — AI commentary NEVER blocks the live feed
+      // 1. Broadcast ball immediately — AI commentary & push NEVER block the live feed
       await wsHub.publishBall(ball);
 
-      // 2. Generate grounded 1-line commentary asynchronously
+      // 2. Send Web Push notification on wickets asynchronously
+      if (ball.isWicket) {
+        void pushService.notifyWicket(ball).catch((err) => {
+          console.warn(
+            "[push] Failed to notify wicket:",
+            err instanceof Error ? err.message : err
+          );
+        });
+      }
+
+      // 3. Generate grounded 1-line commentary asynchronously
       void generateBallCommentary(ball, llm)
         .then(async ({ commentary }) => {
           await matchStore.updateBallCommentary(ball.matchId, ball.seq, commentary);

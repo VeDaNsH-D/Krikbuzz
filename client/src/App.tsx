@@ -13,6 +13,7 @@ import { BallFeed } from "./components/BallFeed";
 import { ChatTab } from "./components/ChatTab";
 import { PredictionsTab } from "./components/PredictionsTab";
 import { Scoreboard } from "./components/Scoreboard";
+import { WicketAlertButton } from "./components/WicketAlertButton";
 import { useMatchSocket } from "./hooks/useMatchSocket";
 import type {
   BallRecord,
@@ -48,6 +49,7 @@ export function App() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [summaries, setSummaries] = useState<InningsSummary[]>([]);
+  const [wicketAlerts, setWicketAlerts] = useState(false);
 
   const activeMatch = matches.find((m) => m.id === matchId) ?? null;
 
@@ -211,6 +213,18 @@ export function App() {
         const sameCycle = prev.filter((b) => b.cycleNumber === ball.cycleNumber);
         return [ball, ...sameCycle].slice(0, 50);
       });
+      if (
+        wicketAlerts &&
+        ball.isWicket &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        new Notification(`WICKET! ${snap.battingTeamShort} ${snap.runs}/${snap.wickets}`, {
+          body: `${ball.dismissedBatter ?? ball.batter} out (${ball.wicketType ?? "wicket"}) · b ${ball.bowler}`,
+          icon: "/icon.svg",
+          tag: `wicket-${ball.matchId}`,
+        });
+      }
     },
     onCommentary: (seq, commentary) => {
       setBalls((prev) =>
@@ -272,6 +286,11 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
+          <WicketAlertButton
+            matchId={matchId}
+            enabled={wicketAlerts}
+            onToggleLocal={setWicketAlerts}
+          />
           <span
             className={`conn-pill ${
               wsStatus === "live"

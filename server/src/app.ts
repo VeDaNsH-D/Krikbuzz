@@ -10,6 +10,7 @@ import { PostgresUserStore } from "./auth/userStore.js";
 import { type ChatMessageRecord, type ChatStore, PostgresChatStore } from "./chat/store.js";
 import { env } from "./config/env.js";
 import { type MatchStore, PostgresMatchStore } from "./cricket/matchStore.js";
+import { PostgresPushStore, WicketPushService } from "./notifications/pushService.js";
 import {
   PostgresPredictionStore,
   type PredictionStore,
@@ -19,6 +20,7 @@ import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
 import { createPredictionsRouter } from "./routes/predictions.js";
+import { createPushRouter } from "./routes/push.js";
 import { BallSimulatorService } from "./simulator/service.js";
 
 export interface AppDeps {
@@ -27,9 +29,11 @@ export interface AppDeps {
   predictionStore?: PredictionStore;
   chatStore?: ChatStore;
   summaryStore?: InningsSummaryStore;
+  pushService?: WicketPushService;
   llm?: LlmClient;
   simulator?: BallSimulatorService;
   onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
+  getRuntimeStats?: () => { instanceId: string; busKind: string; wsConnections: number };
 }
 
 export function createApp(deps: AppDeps = {}) {
@@ -39,6 +43,7 @@ export function createApp(deps: AppDeps = {}) {
   const predictionStore = deps.predictionStore ?? new PostgresPredictionStore();
   const chatStore = deps.chatStore ?? new PostgresChatStore();
   const summaryStore = deps.summaryStore ?? new PostgresInningsSummaryStore();
+  const pushService = deps.pushService ?? new WicketPushService(new PostgresPushStore());
   const llm = deps.llm ?? new MultiProviderLlmClient();
   const simulator = deps.simulator ?? new BallSimulatorService(matchStore);
 
@@ -66,6 +71,17 @@ export function createApp(deps: AppDeps = {}) {
     res.json({ status: "ok" });
   });
 
+  app.get("/api/health/runtime", (_req, res) => {
+    res.json(
+      deps.getRuntimeStats?.() ?? {
+        instanceId: env.instanceId,
+        busKind: "memory",
+        wsConnections: 0,
+      }
+    );
+  });
+
+  app.use("/api", createPushRouter(pushService));
   app.use("/api/auth", createAuthRouter(userStore));
   app.use("/api/matches", createMatchesRouter(matchStore, simulator));
   app.use("/api/matches/:id", createPredictionsRouter(matchStore, predictionStore));
