@@ -5,16 +5,18 @@ import { PostgresMatchStore } from "./cricket/matchStore.js";
 import { runMigrations } from "./db/migrate.js";
 import { closePool } from "./db/pool.js";
 import { seedDatabase } from "./db/seed.js";
+import { PostgresPredictionStore } from "./predictions/store.js";
 import { InMemoryEventBus } from "./realtime/pubsub.js";
 import { MatchWebSocketHub } from "./realtime/wsHub.js";
 import { BallSimulatorService } from "./simulator/service.js";
 
 async function bootstrap() {
   const matchStore = new PostgresMatchStore();
+  const predictionStore = new PostgresPredictionStore();
   const simulator = new BallSimulatorService(matchStore);
   const eventBus = new InMemoryEventBus();
 
-  const app = createApp({ matchStore, simulator });
+  const app = createApp({ matchStore, predictionStore, simulator });
   const server = http.createServer(app);
   const wsHub = new MatchWebSocketHub(server, matchStore, {
     bus: eventBus,
@@ -24,6 +26,36 @@ async function bootstrap() {
   simulator.setHooks({
     onBallRecorded: async (ball) => {
       await wsHub.publishBall(ball);
+    },
+    onOverCompleted: async ({ matchId, cycleNumber, innings, overNumber, overRuns }) => {
+      const settled = await predictionStore.settleOver({
+        matchId,
+        cycleNumber,
+        innings,
+        overNumber,
+        actualRuns: overRuns,
+      });
+      if (settled.length > 0) {
+        const leaderboard = await predictionStore.getLeaderboard(matchId);
+        await wsHub.publishLeaderboard(matchId, leaderboard);
+      }
+    },
+    onInningsEnded: async ({ matchId, cycleNumber, innings, match }) => {
+      const inn = innings === 2 ? match.state.innings[2] : match.state.innings[1];
+      if (!inn) return;
+      const lastOver = Math.floor(Math.max(0, inn.legalBalls - 1) / 6) + 1;
+      const overRuns = inn.overRuns[lastOver] ?? 0;
+      const settled = await predictionStore.settleOver({
+        matchId,
+        cycleNumber,
+        innings,
+        overNumber: lastOver,
+        actualRuns: overRuns,
+      });
+      if (settled.length > 0) {
+        const leaderboard = await predictionStore.getLeaderboard(matchId);
+        await wsHub.publishLeaderboard(matchId, leaderboard);
+      }
     },
     onMatchReset: async (match) => {
       await wsHub.publishMatchReset(match);
