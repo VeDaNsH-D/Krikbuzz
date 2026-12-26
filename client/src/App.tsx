@@ -1,43 +1,433 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  api,
+  cacheScorecardSnapshot,
+  getStoredToken,
+  readCachedScorecard,
+  setStoredToken,
+} from "./api";
+import { AdminPanel } from "./components/AdminPanel";
+import { AskTab } from "./components/AskTab";
+import { AuthModal } from "./components/AuthModal";
+import { BallFeed } from "./components/BallFeed";
+import { ChatTab } from "./components/ChatTab";
+import { PredictionsTab } from "./components/PredictionsTab";
+import { Scoreboard } from "./components/Scoreboard";
+import { useMatchSocket } from "./hooks/useMatchSocket";
+import type {
+  BallRecord,
+  ChatMessage,
+  InningsSummary,
+  LeaderboardEntry,
+  MatchSummary,
+  PredictionRecord,
+  ScoreSnapshot,
+  User,
+} from "./types";
+
+type ActiveTab = "feed" | "predict" | "chat" | "ask";
 
 export function App() {
-  const [status, setStatus] = useState<"checking" | "ok" | "offline">("checking");
+  const [user, setUser] = useState<User | null>(null);
+  const [showAuth, setShowAuth] = useState(false);
+
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [matchId, setMatchId] = useState<string>("demo");
+  const [loadingMatches, setLoadingMatches] = useState(true);
+  const [offlineCached, setOfflineCached] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [scorecard, setScorecard] = useState<ScoreSnapshot | null>(null);
+  const [balls, setBalls] = useState<BallRecord[]>([]);
+  const [loadingBalls, setLoadingBalls] = useState(true);
+  const [initialSince, setInitialSince] = useState(0);
+
+  const [tab, setTab] = useState<ActiveTab>("feed");
+  const [myPredictions, setMyPredictions] = useState<PredictionRecord[]>([]);
+  const [nextOpenOver, setNextOpenOver] = useState<{ innings: 1 | 2; over: number } | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [summaries, setSummaries] = useState<InningsSummary[]>([]);
+
+  const activeMatch = matches.find((m) => m.id === matchId) ?? null;
+
+  // Restore session if token exists
+  useEffect(() => {
+    if (!getStoredToken()) return;
+    api
+      .me()
+      .then((res) => setUser(res.user))
+      .catch(() => setStoredToken(null));
+  }, []);
+
+  const fetchMatches = useCallback(async (selectId?: string) => {
+    try {
+      setLoadError(null);
+      const res = await api.listMatches();
+      setMatches(res.matches);
+      setOfflineCached(false);
+      if (selectId) {
+        setMatchId(selectId);
+      } else if (res.matches.length > 0) {
+        setMatchId((prev) =>
+          res.matches.some((m) => m.id === prev) ? prev : res.matches[0].id
+        );
+      }
+    } catch {
+      const cached = readCachedScorecard(matchId);
+      if (cached) {
+        setMatches([cached]);
+        setScorecard(cached.scorecard);
+        setOfflineCached(true);
+      } else {
+        setLoadError("Unable to reach Krikbuzz server right now.");
+      }
+    } finally {
+      setLoadingMatches(false);
+    }
+  }, [matchId]);
 
   useEffect(() => {
+    void fetchMatches();
+  }, [fetchMatches]);
+
+  const fetchPredictions = useCallback(async () => {
+    if (!matchId) return;
+    try {
+      const lb = await api.getLeaderboard(matchId);
+      setLeaderboard(lb.leaderboard);
+    } catch {
+      // non-fatal
+    }
+    if (!user) {
+      setMyPredictions([]);
+      return;
+    }
+    try {
+      const mine = await api.getMyPredictions(matchId);
+      setMyPredictions(mine.predictions);
+      setNextOpenOver(mine.nextOpenOver);
+    } catch {
+      // non-fatal
+    }
+  }, [matchId, user]);
+
+  // Load initial snapshot for selected match
+  useEffect(() => {
+    if (!matchId) return;
     let active = true;
-    fetch("/api/health")
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("unhealthy"))))
-      .then((data) => {
-        if (active) setStatus(data?.status === "ok" ? "ok" : "offline");
-      })
-      .catch(() => {
-        if (active) setStatus("offline");
-      });
+    setLoadingBalls(true);
+
+    const matched = matches.find((m) => m.id === matchId);
+    if (matched) {
+      setScorecard(matched.scorecard);
+      cacheScorecardSnapshot(matched);
+    }
+
+    Promise.all([
+      api.getBalls(matchId, 0).catch(() => ({ balls: [] as BallRecord[] })),
+      api.getChat(matchId).catch(() => ({ messages: [] as ChatMessage[] })),
+      api.getLeaderboard(matchId).catch(() => ({ leaderboard: [] as LeaderboardEntry[] })),
+      api.getSummaries(matchId).catch(() => ({ summaries: [] as InningsSummary[] })),
+    ]).then(([ballRes, chatRes, lbRes, sumRes]) => {
+      if (!active) return;
+      const allBalls = ballRes.balls;
+      const maxSeq = allBalls.reduce((max, b) => Math.max(max, b.seq), 0);
+      setInitialSince(maxSeq);
+      // Show newest balls first for current cycle
+      const latestCycle = matched?.cycleNumber ?? allBalls[allBalls.length - 1]?.cycleNumber ?? 1;
+      setBalls(
+        allBalls
+          .filter((b) => b.cycleNumber === latestCycle)
+          .slice(-40)
+          .reverse()
+      );
+      if (allBalls.length > 0) {
+        const last = allBalls[allBalls.length - 1];
+        setScorecard(last.scoreSnapshot);
+      }
+      setChatMessages(chatRes.messages);
+      setLeaderboard(lbRes.leaderboard);
+      setSummaries(sumRes.summaries);
+      setLoadingBalls(false);
+    });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [matchId, matches.length]);
+
+  useEffect(() => {
+    void fetchPredictions();
+  }, [fetchPredictions]);
+
+  // Derive next open over client-side too so guests see it cleanly
+  useEffect(() => {
+    if (!scorecard || !activeMatch) return;
+    if (scorecard.status === "completed") {
+      setNextOpenOver(null);
+      return;
+    }
+    if (scorecard.status === "innings_break") {
+      setNextOpenOver({ innings: 2, over: 1 });
+      return;
+    }
+    const overNum = Math.floor(scorecard.legalBalls / 6) + 1;
+    const hasBallInOver =
+      scorecard.legalBalls % 6 !== 0 ||
+      (scorecard.currentOverBalls.length > 0 &&
+        scorecard.currentOverBalls.filter((l) => !l.includes("Wd") && !l.includes("Nb")).length < 6);
+    const candidate = hasBallInOver ? overNum + 1 : overNum;
+    if (candidate <= activeMatch.oversPerInnings) {
+      setNextOpenOver({ innings: scorecard.innings, over: candidate });
+    } else if (scorecard.innings === 1) {
+      setNextOpenOver({ innings: 2, over: 1 });
+    } else {
+      setNextOpenOver(null);
+    }
+  }, [scorecard, activeMatch]);
+
+  const { status: wsStatus } = useMatchSocket(matchId, initialSince, {
+    onBall: (ball, snap) => {
+      setScorecard(snap);
+      setOfflineCached(false);
+      setMatches((prev) =>
+        prev.map((m) => {
+          if (m.id !== matchId) return m;
+          const updated = {
+            ...m,
+            scorecard: snap,
+            lastSeq: Math.max(m.lastSeq, ball.seq),
+            cycleNumber: ball.cycleNumber,
+            status: snap.status,
+            resultText: snap.resultText,
+          };
+          cacheScorecardSnapshot(updated);
+          return updated;
+        })
+      );
+      setBalls((prev) => {
+        if (prev.some((b) => b.seq === ball.seq)) return prev;
+        const sameCycle = prev.filter((b) => b.cycleNumber === ball.cycleNumber);
+        return [ball, ...sameCycle].slice(0, 50);
+      });
+    },
+    onCommentary: (seq, commentary) => {
+      setBalls((prev) =>
+        prev.map((b) => (b.seq === seq ? { ...b, commentary } : b))
+      );
+    },
+    onChat: (msg) => {
+      setChatMessages((prev) =>
+        prev.some((m) => m.id === msg.id) ? prev : [...prev, msg].slice(-100)
+      );
+    },
+    onLeaderboard: (entries) => {
+      setLeaderboard(entries);
+      if (user) {
+        void api
+          .getMyPredictions(matchId)
+          .then((mine) => setMyPredictions(mine.predictions))
+          .catch(() => {});
+      }
+    },
+    onInningsSummary: (summary) => {
+      setSummaries((prev) => {
+        const filtered = prev.filter(
+          (s) => !(s.cycleNumber === summary.cycleNumber && s.innings === summary.innings)
+        );
+        return [...filtered, summary].sort((a, b) => a.innings - b.innings);
+      });
+    },
+    onMatchReset: (cycleNumber, snap, lastSeq) => {
+      setScorecard(snap);
+      setBalls([]);
+      setSummaries([]);
+      setMyPredictions([]);
+      setInitialSince(lastSeq);
+      setMatches((prev) =>
+        prev.map((m) =>
+          m.id === matchId
+            ? { ...m, cycleNumber, scorecard: snap, status: snap.status, resultText: null }
+            : m
+        )
+      );
+    },
+  });
+
+  function handleLogout() {
+    setStoredToken(null);
+    setUser(null);
+    setMyPredictions([]);
+  }
 
   return (
-    <main style={{ maxWidth: 480, margin: "0 auto", padding: "3rem 1.25rem" }}>
-      <h1 style={{ marginBottom: "0.5rem" }}>Krikbuzz Live</h1>
-      <p style={{ color: "var(--muted)", marginTop: 0 }}>
-        Live cricket match centre with AI commentary, predictions, and chat.
-      </p>
-      <div
-        style={{
-          marginTop: "1.5rem",
-          padding: "1rem",
-          borderRadius: 12,
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-        }}
-      >
-        API status:{" "}
-        <strong style={{ color: status === "ok" ? "var(--accent)" : "var(--muted)" }}>
-          {status}
-        </strong>
-      </div>
-    </main>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            K
+          </span>
+          <span>Krikbuzz Live</span>
+        </div>
+
+        <div className="topbar-actions">
+          <span
+            className={`conn-pill ${
+              wsStatus === "live"
+                ? "live"
+                : wsStatus === "offline"
+                  ? "offline"
+                  : "reconnecting"
+            }`}
+            aria-label={`Connection status: ${wsStatus}`}
+          >
+            <span className="conn-dot" aria-hidden="true" />
+            {wsStatus}
+          </span>
+
+          {user ? (
+            <button type="button" className="btn btn-sm" onClick={handleLogout}>
+              {user.name.split(" ")[0]}
+              {user.role === "admin" && (
+                <span className="badge badge-admin" style={{ marginLeft: 4 }}>
+                  Admin
+                </span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => setShowAuth(true)}
+            >
+              Log in
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="layout">
+        <div className="stack">
+          {matches.length > 1 && (
+            <nav className="match-pills" aria-label="Available matches">
+              {matches.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`match-pill ${m.id === matchId ? "active" : ""}`}
+                  onClick={() => setMatchId(m.id)}
+                >
+                  {m.teamAShort} vs {m.teamBShort} · {m.format.replace("_", " ")}
+                </button>
+              ))}
+            </nav>
+          )}
+
+          {loadingMatches ? (
+            <div className="card empty-state">Loading live matches...</div>
+          ) : loadError && !activeMatch ? (
+            <div className="card">
+              <div className="alert alert-error" role="alert">
+                {loadError}
+              </div>
+              <button type="button" className="btn btn-primary" onClick={() => fetchMatches()}>
+                Retry
+              </button>
+            </div>
+          ) : activeMatch && scorecard ? (
+            <Scoreboard
+              match={activeMatch}
+              scorecard={scorecard}
+              summaries={summaries}
+              isOfflineCached={offlineCached}
+            />
+          ) : (
+            <div className="card empty-state">No live matches available yet.</div>
+          )}
+
+          {user?.role === "admin" && activeMatch && (
+            <AdminPanel
+              match={activeMatch}
+              onMatchesChanged={(selectId) => void fetchMatches(selectId)}
+            />
+          )}
+        </div>
+
+        <section className="card" aria-label="Match centre panels">
+          <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "feed"}
+              className={`tab-btn ${tab === "feed" ? "active" : ""}`}
+              onClick={() => setTab("feed")}
+            >
+              Feed
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "predict"}
+              className={`tab-btn ${tab === "predict" ? "active" : ""}`}
+              onClick={() => setTab("predict")}
+            >
+              Predict
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "chat"}
+              className={`tab-btn ${tab === "chat" ? "active" : ""}`}
+              onClick={() => setTab("chat")}
+            >
+              Chat
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "ask"}
+              className={`tab-btn ${tab === "ask" ? "active" : ""}`}
+              onClick={() => setTab("ask")}
+            >
+              Ask AI
+            </button>
+          </div>
+
+          <div role="tabpanel">
+            {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
+            {tab === "predict" && (
+              <PredictionsTab
+                matchId={matchId}
+                user={user}
+                nextOpenOver={nextOpenOver}
+                myPredictions={myPredictions}
+                leaderboard={leaderboard}
+                onPredicted={() => void fetchPredictions()}
+                onRequireLogin={() => setShowAuth(true)}
+              />
+            )}
+            {tab === "chat" && (
+              <ChatTab
+                matchId={matchId}
+                user={user}
+                messages={chatMessages}
+                onRequireLogin={() => setShowAuth(true)}
+              />
+            )}
+            {tab === "ask" && <AskTab matchId={matchId} />}
+          </div>
+        </section>
+      </main>
+
+      {showAuth && (
+        <AuthModal
+          onClose={() => setShowAuth(false)}
+          onAuthenticated={(u) => {
+            setUser(u);
+          }}
+        />
+      )}
+    </div>
   );
 }

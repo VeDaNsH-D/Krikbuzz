@@ -1,0 +1,142 @@
+export type UserRole = "fan" | "admin";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface ScoreSnapshot {
+  innings: 1 | 2;
+  battingTeam: string;
+  battingTeamShort: string;
+  bowlingTeam: string;
+  bowlingTeamShort: string;
+  runs: number;
+  wickets: number;
+  legalBalls: number;
+  overs: string;
+  runRate: number;
+  target: number | null;
+  requiredRunRate: number | null;
+  ballsRemaining: number;
+  striker: { name: string; runs: number; balls: number; fours: number; sixes: number };
+  nonStriker: { name: string; runs: number; balls: number; fours: number; sixes: number };
+  bowler: { name: string; overs: string; runs: number; wickets: number; economy: number };
+  currentOverBalls: string[];
+  status: "scheduled" | "live" | "innings_break" | "completed";
+  resultText: string | null;
+  cycleNumber: number;
+}
+
+export interface MatchSummary {
+  id: string;
+  title: string;
+  format: string;
+  oversPerInnings: number;
+  teamA: string;
+  teamB: string;
+  teamAShort: string;
+  teamBShort: string;
+  venue: string;
+  status: "scheduled" | "live" | "innings_break" | "completed";
+  currentInnings: 1 | 2;
+  lastSeq: number;
+  cycleNumber: number;
+  resultText: string | null;
+  isDemo: boolean;
+  scorecard: ScoreSnapshot;
+  updatedAt: string;
+}
+
+export interface BallRecord {
+  matchId: string;
+  seq: number;
+  cycleNumber: number;
+  innings: 1 | 2;
+  overNumber: number;
+  ballInOver: number;
+  displayOver: string;
+  battingTeam: string;
+  bowlingTeam: string;
+  batter: string;
+  nonStriker: string;
+  bowler: string;
+  runsOffBat: number;
+  extras: number;
+  extraType: "wide" | "noball" | "bye" | "legbye" | null;
+  totalRuns: number;
+  isLegal: boolean;
+  isWicket: boolean;
+  wicketType: string | null;
+  dismissedBatter: string | null;
+  eventLabel: string;
+  commentary: string | null;
+  scoreSnapshot: ScoreSnapshot;
+  createdAt: string;
+}
+
+export type RunsBucket = "0-5" | "6-10" | "11+";
+
+export interface PredictionRecord {
+  id: string;
+  matchId: string;
+  cycleNumber: number;
+  userId: string;
+  innings: 1 | 2;
+  overNumber: number;
+  bucket: RunsBucket;
+  actualRuns: number | null;
+  actualBucket: RunsBucket | null;
+  pointsAwarded: number | null;
+  settledAt: string | null;
+  createdAt: string;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  userName: string;
+  points: number;
+  exactHits: number;
+  adjacentHits: number;
+  totalPredictions: number;
+  settledPredictions: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  matchId: string;
+  userId: string;
+  userName: string;
+  userRole: UserRole;
+  text: string;
+  createdAt: string;
+}
+
+export interface InningsSummary {
+  id: string;
+  matchId: string;
+  cycleNumber: number;
+  innings: 1 | 2;
+  team: string;
+  summary: string;
+  highlights: string[];
+  createdAt: string;
+}
+
+export interface SimulatorConfig {
+  running: boolean;
+  intervalMs: number;
+  mode: "balanced" | "batting_paradise" | "bowling_minefield" | "thriller";
+  autoLoop: boolean;
+}
+
+export interface MetaOptions {
+  formats: Array<{ id: string; label: string; oversPerInnings: number; description: string }>;
+  teams: Array<{ id: string; name: string; shortName: string }>;
+  venues: string[];
+  modes: Array<{ id: SimulatorConfig["mode"]; label: string; description: string }>;
+}
