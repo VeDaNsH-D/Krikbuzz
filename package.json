@@ -14,7 +14,8 @@
     "build:server": "npm run build --workspace=server",
     "build:client": "npm run build --workspace=client",
     "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
-    "test": "npm run test --workspace=server"
+    "test": "npm run test --workspace=server",
+    "loadtest:ws": "node scripts/loadtest-ws.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
