@@ -1,9 +1,17 @@
 import cors from "cors";
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
+import type { UserStore } from "./auth/types.js";
+import { PostgresUserStore } from "./auth/userStore.js";
 import { env } from "./config/env.js";
+import { createAuthRouter } from "./routes/auth.js";
 
-export function createApp() {
+export interface AppDeps {
+  userStore?: UserStore;
+}
+
+export function createApp(deps: AppDeps = {}) {
   const app = express();
+  const userStore = deps.userStore ?? new PostgresUserStore();
 
   const allowedOrigins = env.corsOrigin
     .split(",")
@@ -29,8 +37,15 @@ export function createApp() {
     res.json({ status: "ok" });
   });
 
+  app.use("/api/auth", createAuthRouter(userStore));
+
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
+  });
+
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error("[api] Unhandled error:", err.message);
+    res.status(500).json({ error: "Internal server error" });
   });
 
   return app;
