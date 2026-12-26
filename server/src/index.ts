@@ -1,18 +1,82 @@
 import http from "node:http";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
+import { PostgresMatchStore } from "./cricket/matchStore.js";
+import { runMigrations } from "./db/migrate.js";
+import { closePool } from "./db/pool.js";
+import { seedDatabase } from "./db/seed.js";
+import { InMemoryEventBus } from "./realtime/pubsub.js";
+import { MatchWebSocketHub } from "./realtime/wsHub.js";
+import { BallSimulatorService } from "./simulator/service.js";
 
-const app = createApp();
-const server = http.createServer(app);
+async function bootstrap() {
+  const matchStore = new PostgresMatchStore();
+  const simulator = new BallSimulatorService(matchStore);
+  const eventBus = new InMemoryEventBus();
 
-server.listen(env.port, () => {
-  console.log(`[${env.instanceId}] Krikbuzz server listening on http://localhost:${env.port}`);
-});
+  const app = createApp({ matchStore, simulator });
+  const server = http.createServer(app);
+  const wsHub = new MatchWebSocketHub(server, matchStore, {
+    bus: eventBus,
+    instanceId: env.instanceId,
+  });
 
-function shutdown(signal: string) {
-  console.log(`[${env.instanceId}] Received ${signal}, shutting down...`);
-  server.close(() => process.exit(0));
+  simulator.setHooks({
+    onBallRecorded: async (ball) => {
+      await wsHub.publishBall(ball);
+    },
+    onMatchReset: async (match) => {
+      await wsHub.publishMatchReset(match);
+    },
+  });
+
+  if (env.databaseUrl) {
+    try {
+      await runMigrations();
+      await seedDatabase();
+      await simulator.ensureDemoMatch(env.demoMatchFormat);
+
+      if (env.simulatorEnabled) {
+        const interval = Math.min(3000, env.simulatorIntervalMs);
+        simulator.startAuto("demo", {
+          intervalMs: interval,
+          mode: "balanced",
+          autoLoop: true,
+        });
+        console.log(
+          `[${env.instanceId}] Demo match simulator started (${interval}ms/ball, looping forever)`
+        );
+      }
+    } catch (err) {
+      console.error(
+        `[${env.instanceId}] DB bootstrap failed (server will still start for health checks):`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  } else {
+    console.warn(
+      `[${env.instanceId}] DATABASE_URL is empty — configure .env to enable live persistence and demo simulator.`
+    );
+  }
+
+  server.listen(env.port, () => {
+    console.log(
+      `[${env.instanceId}] Krikbuzz server listening on http://localhost:${env.port} (ws://localhost:${env.port}/ws)`
+    );
+  });
+
+  function shutdown(signal: string) {
+    console.log(`[${env.instanceId}] Received ${signal}, shutting down...`);
+    simulator.stopAll();
+    void wsHub
+      .close()
+      .then(() => new Promise<void>((resolve) => server.close(() => resolve())))
+      .then(() => closePool())
+      .finally(() => process.exit(0));
+  }
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+void bootstrap();
