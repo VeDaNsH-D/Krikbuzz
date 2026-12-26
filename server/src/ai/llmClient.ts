@@ -1,0 +1,185 @@
+import { env } from "../config/env.js";
+
+export type LlmProviderName = "gemini" | "groq";
+
+export interface LlmResult {
+  text: string;
+  provider: LlmProviderName;
+}
+
+export interface LlmGenerateOptions {
+  system?: string;
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  jsonMode?: boolean;
+}
+
+export interface LlmClient {
+  isConfigured(): boolean;
+  generate(prompt: string, options?: LlmGenerateOptions): Promise<LlmResult | null>;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export class MultiProviderLlmClient implements LlmClient {
+  private geminiKey: string;
+  private geminiModel: string;
+  private groqKey: string;
+  private groqModel: string;
+
+  constructor(config?: {
+    geminiApiKey?: string;
+    geminiModel?: string;
+    groqApiKey?: string;
+    groqModel?: string;
+  }) {
+    this.geminiKey = (config?.geminiApiKey ?? env.geminiApiKey).trim();
+    this.geminiModel = (config?.geminiModel ?? env.geminiModel).trim();
+    this.groqKey = (config?.groqApiKey ?? env.groqApiKey).trim();
+    this.groqModel = (config?.groqModel ?? env.groqModel).trim();
+  }
+
+  isConfigured(): boolean {
+    return Boolean(this.geminiKey || this.groqKey);
+  }
+
+  async generate(
+    prompt: string,
+    options: LlmGenerateOptions = {}
+  ): Promise<LlmResult | null> {
+    const timeoutMs = options.timeoutMs ?? 5000;
+
+    // 1. Primary: Gemini
+    if (this.geminiKey) {
+      const gemini = await this.callGemini(prompt, options, timeoutMs);
+      if (gemini) return gemini;
+    }
+
+    // 2. Fallback: Groq
+    if (this.groqKey) {
+      const groq = await this.callGroq(prompt, options, timeoutMs);
+      if (groq) return groq;
+    }
+
+    return null;
+  }
+
+  private async callGemini(
+    prompt: string,
+    options: LlmGenerateOptions,
+    timeoutMs: number
+  ): Promise<LlmResult | null> {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        this.geminiModel
+      )}:generateContent?key=${encodeURIComponent(this.geminiKey)}`;
+
+      const body: Record<string, unknown> = {
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: options.temperature ?? 0.3,
+          maxOutputTokens: options.maxTokens ?? 220,
+          ...(options.jsonMode ? { responseMimeType: "application/json" } : {}),
+        },
+      };
+
+      if (options.system) {
+        body.systemInstruction = { parts: [{ text: options.system }] };
+      }
+
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+        timeoutMs
+      );
+
+      if (!res.ok) {
+        console.warn(`[ai:gemini] HTTP ${res.status} — falling back to Groq if configured`);
+        return null;
+      }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!text) return null;
+      return { text, provider: "gemini" };
+    } catch (err) {
+      console.warn(
+        `[ai:gemini] Request failed:`,
+        err instanceof Error ? err.message : err
+      );
+      return null;
+    }
+  }
+
+  private async callGroq(
+    prompt: string,
+    options: LlmGenerateOptions,
+    timeoutMs: number
+  ): Promise<LlmResult | null> {
+    try {
+      const messages: Array<{ role: string; content: string }> = [];
+      if (options.system) {
+        messages.push({ role: "system", content: options.system });
+      }
+      messages.push({ role: "user", content: prompt });
+
+      const body: Record<string, unknown> = {
+        model: this.groqModel,
+        messages,
+        temperature: options.temperature ?? 0.3,
+        max_tokens: options.maxTokens ?? 220,
+        ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
+      };
+
+      const res = await fetchWithTimeout(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.groqKey}`,
+          },
+          body: JSON.stringify(body),
+        },
+        timeoutMs
+      );
+
+      if (!res.ok) {
+        console.warn(`[ai:groq] HTTP ${res.status}`);
+        return null;
+      }
+
+      const data = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = data.choices?.[0]?.message?.content?.trim();
+      if (!text) return null;
+      return { text, provider: "groq" };
+    } catch (err) {
+      console.warn(
+        `[ai:groq] Request failed:`,
+        err instanceof Error ? err.message : err
+      );
+      return null;
+    }
+  }
+}

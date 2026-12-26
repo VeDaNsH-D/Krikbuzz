@@ -1,5 +1,7 @@
 import http from "node:http";
+import { MultiProviderLlmClient } from "./ai/llmClient.js";
 import { createApp } from "./app.js";
+import { PostgresChatStore } from "./chat/store.js";
 import { env } from "./config/env.js";
 import { PostgresMatchStore } from "./cricket/matchStore.js";
 import { runMigrations } from "./db/migrate.js";
@@ -13,12 +15,24 @@ import { BallSimulatorService } from "./simulator/service.js";
 async function bootstrap() {
   const matchStore = new PostgresMatchStore();
   const predictionStore = new PostgresPredictionStore();
+  const chatStore = new PostgresChatStore();
+  const llm = new MultiProviderLlmClient();
   const simulator = new BallSimulatorService(matchStore);
   const eventBus = new InMemoryEventBus();
 
-  const app = createApp({ matchStore, predictionStore, simulator });
+  let wsHub!: MatchWebSocketHub;
+  const app = createApp({
+    matchStore,
+    predictionStore,
+    chatStore,
+    llm,
+    simulator,
+    onChatMessage: async (matchId, message) => {
+      await wsHub.publishChat(matchId, message);
+    },
+  });
   const server = http.createServer(app);
-  const wsHub = new MatchWebSocketHub(server, matchStore, {
+  wsHub = new MatchWebSocketHub(server, matchStore, {
     bus: eventBus,
     instanceId: env.instanceId,
   });

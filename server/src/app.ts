@@ -1,7 +1,9 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { type LlmClient, MultiProviderLlmClient } from "./ai/llmClient.js";
 import type { UserStore } from "./auth/types.js";
 import { PostgresUserStore } from "./auth/userStore.js";
+import { type ChatMessageRecord, type ChatStore, PostgresChatStore } from "./chat/store.js";
 import { env } from "./config/env.js";
 import { type MatchStore, PostgresMatchStore } from "./cricket/matchStore.js";
 import {
@@ -9,6 +11,7 @@ import {
   type PredictionStore,
 } from "./predictions/store.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
 import { createPredictionsRouter } from "./routes/predictions.js";
 import { BallSimulatorService } from "./simulator/service.js";
@@ -17,7 +20,10 @@ export interface AppDeps {
   userStore?: UserStore;
   matchStore?: MatchStore;
   predictionStore?: PredictionStore;
+  chatStore?: ChatStore;
+  llm?: LlmClient;
   simulator?: BallSimulatorService;
+  onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
 }
 
 export function createApp(deps: AppDeps = {}) {
@@ -25,6 +31,8 @@ export function createApp(deps: AppDeps = {}) {
   const userStore = deps.userStore ?? new PostgresUserStore();
   const matchStore = deps.matchStore ?? new PostgresMatchStore();
   const predictionStore = deps.predictionStore ?? new PostgresPredictionStore();
+  const chatStore = deps.chatStore ?? new PostgresChatStore();
+  const llm = deps.llm ?? new MultiProviderLlmClient();
   const simulator = deps.simulator ?? new BallSimulatorService(matchStore);
 
   const allowedOrigins = env.corsOrigin
@@ -54,6 +62,15 @@ export function createApp(deps: AppDeps = {}) {
   app.use("/api/auth", createAuthRouter(userStore));
   app.use("/api/matches", createMatchesRouter(matchStore, simulator));
   app.use("/api/matches/:id", createPredictionsRouter(matchStore, predictionStore));
+  app.use(
+    "/api/matches/:id",
+    createChatRouter({
+      matchStore,
+      chatStore,
+      llm,
+      onMessageCreated: deps.onChatMessage,
+    })
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
