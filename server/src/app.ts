@@ -3,15 +3,19 @@ import express, { type NextFunction, type Request, type Response } from "express
 import type { UserStore } from "./auth/types.js";
 import { PostgresUserStore } from "./auth/userStore.js";
 import { env } from "./config/env.js";
+import { type MatchStore, PostgresMatchStore } from "./cricket/matchStore.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { createMatchesRouter } from "./routes/matches.js";
 
 export interface AppDeps {
   userStore?: UserStore;
+  matchStore?: MatchStore;
 }
 
 export function createApp(deps: AppDeps = {}) {
   const app = express();
   const userStore = deps.userStore ?? new PostgresUserStore();
+  const matchStore = deps.matchStore ?? new PostgresMatchStore();
 
   const allowedOrigins = env.corsOrigin
     .split(",")
@@ -38,6 +42,7 @@ export function createApp(deps: AppDeps = {}) {
   });
 
   app.use("/api/auth", createAuthRouter(userStore));
+  app.use("/api/matches", createMatchesRouter(matchStore));
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });
