@@ -1,6 +1,10 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { type LlmClient, MultiProviderLlmClient } from "./ai/llmClient.js";
+import {
+  type InningsSummaryStore,
+  PostgresInningsSummaryStore,
+} from "./ai/summaryStore.js";
 import type { UserStore } from "./auth/types.js";
 import { PostgresUserStore } from "./auth/userStore.js";
 import { type ChatMessageRecord, type ChatStore, PostgresChatStore } from "./chat/store.js";
@@ -10,6 +14,7 @@ import {
   PostgresPredictionStore,
   type PredictionStore,
 } from "./predictions/store.js";
+import { createAiRouter } from "./routes/ai.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
@@ -21,6 +26,7 @@ export interface AppDeps {
   matchStore?: MatchStore;
   predictionStore?: PredictionStore;
   chatStore?: ChatStore;
+  summaryStore?: InningsSummaryStore;
   llm?: LlmClient;
   simulator?: BallSimulatorService;
   onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
@@ -32,6 +38,7 @@ export function createApp(deps: AppDeps = {}) {
   const matchStore = deps.matchStore ?? new PostgresMatchStore();
   const predictionStore = deps.predictionStore ?? new PostgresPredictionStore();
   const chatStore = deps.chatStore ?? new PostgresChatStore();
+  const summaryStore = deps.summaryStore ?? new PostgresInningsSummaryStore();
   const llm = deps.llm ?? new MultiProviderLlmClient();
   const simulator = deps.simulator ?? new BallSimulatorService(matchStore);
 
@@ -69,6 +76,14 @@ export function createApp(deps: AppDeps = {}) {
       chatStore,
       llm,
       onMessageCreated: deps.onChatMessage,
+    })
+  );
+  app.use(
+    "/api/matches/:id",
+    createAiRouter({
+      matchStore,
+      summaryStore,
+      llm,
     })
   );
 

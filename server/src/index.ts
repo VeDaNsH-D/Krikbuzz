@@ -1,5 +1,8 @@
 import http from "node:http";
+import { generateBallCommentary } from "./ai/commentary.js";
+import { generateInningsSummary } from "./ai/inningsSummary.js";
 import { MultiProviderLlmClient } from "./ai/llmClient.js";
+import { PostgresInningsSummaryStore } from "./ai/summaryStore.js";
 import { createApp } from "./app.js";
 import { PostgresChatStore } from "./chat/store.js";
 import { env } from "./config/env.js";
@@ -16,6 +19,7 @@ async function bootstrap() {
   const matchStore = new PostgresMatchStore();
   const predictionStore = new PostgresPredictionStore();
   const chatStore = new PostgresChatStore();
+  const summaryStore = new PostgresInningsSummaryStore();
   const llm = new MultiProviderLlmClient();
   const simulator = new BallSimulatorService(matchStore);
   const eventBus = new InMemoryEventBus();
@@ -25,6 +29,7 @@ async function bootstrap() {
     matchStore,
     predictionStore,
     chatStore,
+    summaryStore,
     llm,
     simulator,
     onChatMessage: async (matchId, message) => {
@@ -39,7 +44,21 @@ async function bootstrap() {
 
   simulator.setHooks({
     onBallRecorded: async (ball) => {
+      // 1. Broadcast ball immediately — AI commentary NEVER blocks the live feed
       await wsHub.publishBall(ball);
+
+      // 2. Generate grounded 1-line commentary asynchronously
+      void generateBallCommentary(ball, llm)
+        .then(async ({ commentary }) => {
+          await matchStore.updateBallCommentary(ball.matchId, ball.seq, commentary);
+          await wsHub.publishCommentary(ball.matchId, ball.seq, commentary);
+        })
+        .catch((err) => {
+          console.warn(
+            `[ai:commentary] Failed for ${ball.matchId}#${ball.seq}:`,
+            err instanceof Error ? err.message : err
+          );
+        });
     },
     onOverCompleted: async ({ matchId, cycleNumber, innings, overNumber, overRuns }) => {
       const settled = await predictionStore.settleOver({
@@ -70,6 +89,28 @@ async function bootstrap() {
         const leaderboard = await predictionStore.getLeaderboard(matchId);
         await wsHub.publishLeaderboard(matchId, leaderboard);
       }
+
+      // Generate G2 innings summary asynchronously (never blocks simulator loop)
+      void generateInningsSummary(match, innings, llm)
+        .then(async (generated) => {
+          if (!generated) return;
+          const saved = await summaryStore.upsert({
+            matchId,
+            cycleNumber,
+            innings,
+            team: generated.team,
+            summary: generated.summary,
+            highlights: generated.highlights,
+            stats: generated.stats,
+          });
+          await wsHub.publishInningsSummary(matchId, saved);
+        })
+        .catch((err) => {
+          console.warn(
+            `[ai:summary] Failed for ${matchId} inn ${innings}:`,
+            err instanceof Error ? err.message : err
+          );
+        });
     },
     onMatchReset: async (match) => {
       await wsHub.publishMatchReset(match);
