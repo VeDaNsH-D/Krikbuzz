@@ -166,12 +166,14 @@ describe("full required API & WS contract", () => {
     await simulator.ensureDemoMatch("BLITZ_2");
 
     let wsHub!: MatchWebSocketHub;
+    const offlineLlm = { isConfigured: () => false, generate: async () => null };
     const app = createApp({
       userStore,
       matchStore,
       predictionStore,
       chatStore,
       summaryStore,
+      llm: offlineLlm,
       simulator,
       onChatMessage: (matchId, msg) => wsHub.publishChat(matchId, msg),
     });

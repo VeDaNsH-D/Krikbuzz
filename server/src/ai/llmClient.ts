@@ -39,6 +39,10 @@ export class MultiProviderLlmClient implements LlmClient {
   private geminiModel: string;
   private groqKey: string;
   private groqModel: string;
+  private cooldownUntil: Record<LlmProviderName, number> = {
+    gemini: 0,
+    groq: 0,
+  };
 
   constructor(config?: {
     geminiApiKey?: string;
@@ -61,15 +65,16 @@ export class MultiProviderLlmClient implements LlmClient {
     options: LlmGenerateOptions = {}
   ): Promise<LlmResult | null> {
     const timeoutMs = options.timeoutMs ?? 5000;
+    const now = Date.now();
 
-    // 1. Primary: Gemini
-    if (this.geminiKey) {
+    // 1. Primary: Gemini (skip briefly during 429 cooldown)
+    if (this.geminiKey && now >= this.cooldownUntil.gemini) {
       const gemini = await this.callGemini(prompt, options, timeoutMs);
       if (gemini) return gemini;
     }
 
-    // 2. Fallback: Groq
-    if (this.groqKey) {
+    // 2. Fallback: Groq (skip briefly during 429 cooldown)
+    if (this.groqKey && now >= this.cooldownUntil.groq) {
       const groq = await this.callGroq(prompt, options, timeoutMs);
       if (groq) return groq;
     }
@@ -111,7 +116,12 @@ export class MultiProviderLlmClient implements LlmClient {
       );
 
       if (!res.ok) {
-        console.warn(`[ai:gemini] HTTP ${res.status} — falling back to Groq if configured`);
+        if (res.status === 429) {
+          this.cooldownUntil.gemini = Date.now() + 60_000;
+          console.warn("[ai:gemini] HTTP 429 — cooling down 60s, routing to Groq");
+        } else {
+          console.warn(`[ai:gemini] HTTP ${res.status} — falling back to Groq if configured`);
+        }
         return null;
       }
 
@@ -142,11 +152,15 @@ export class MultiProviderLlmClient implements LlmClient {
       }
       messages.push({ role: "user", content: prompt });
 
+      const isGptOss = this.groqModel.includes("gpt-oss");
       const body: Record<string, unknown> = {
         model: this.groqModel,
         messages,
         temperature: options.temperature ?? 0.3,
-        max_tokens: options.maxTokens ?? 220,
+        max_tokens: isGptOss
+          ? Math.max(200, options.maxTokens ?? 220)
+          : (options.maxTokens ?? 220),
+        ...(isGptOss ? { reasoning_effort: "low" } : {}),
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
       };
 
@@ -164,7 +178,12 @@ export class MultiProviderLlmClient implements LlmClient {
       );
 
       if (!res.ok) {
-        console.warn(`[ai:groq] HTTP ${res.status}`);
+        if (res.status === 429) {
+          this.cooldownUntil.groq = Date.now() + 60_000;
+          console.warn("[ai:groq] HTTP 429 — cooling down 60s");
+        } else {
+          console.warn(`[ai:groq] HTTP ${res.status}`);
+        }
         return null;
       }
 

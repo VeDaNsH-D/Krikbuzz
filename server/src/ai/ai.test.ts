@@ -64,7 +64,8 @@ describe("AI commentary, grounded Ask the Match, and innings summary", () => {
     await sim.stepMatch("demo", { event: { runsOffBat: 6 } });
     await sim.stepMatch("demo", { event: { runsOffBat: 4 } });
 
-    const app = createApp({ matchStore: store, summaryStore, simulator: sim });
+    const offlineLlm: LlmClient = { isConfigured: () => false, generate: async () => null };
+    const app = createApp({ matchStore: store, summaryStore, llm: offlineLlm, simulator: sim });
 
     const topRes = await request(app)
       .post("/api/matches/demo/ask")
