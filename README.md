@@ -1,29 +1,44 @@
 # Krikbuzz Live
 
-A mobile-first, real-time cricket match centre with AI commentary, over predictions, a live leaderboard, moderated fan chat, and grounded match Q&A.
+A mobile-first, real-time cricket match centre featuring live WebSocket scoring, AI commentary, over predictions, a live leaderboard, moderated fan chat, grounded match Q&A, trending cricket news & videos, and full international player career profiles.
 
-Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)**, **PostgreSQL**, optional **Redis pub/sub** for horizontal WebSocket scaling, and **Gemini (primary) + Groq (fallback)** for AI features.
+Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)**, **PostgreSQL**, **Upstash Redis Pub/Sub**, and **Gemini (`gemini-3.1-flash-lite`) + Groq (`qwen/qwen3.8-27b`)** for AI features.
 
 ---
 
-## Features
+## Highlights
 
-- **M1 Auth & Roles:** Signup/login with bcrypt + Bearer JWT auth; `fan` and `admin` roles enforced strictly on the server (public signup always creates `fan`).
-- **M2 Live Feed & Scorecard:** Every delivery stored with a strict monotonic `seq` per match. Scorecard tracks runs, wickets, **legal balls only** for overs, extras (`wide`, `noball`, `bye`, `legbye`), strike rotation, run rate, required run rate, and fall of wickets.
-- **M3 Realtime + Replay:** WebSocket hub at `/ws?matchId=<id>&since=<seq>` fans out every ball in well under 1s and replays missed balls in ascending order before switching seamlessly to live events.
-- **M4 Predictions & Leaderboard:** Predict runs buckets (`0-5`, `6-10`, `11+`) before an over starts. Locked on the very first ball (even a wide/no-ball), DB unique constraint prevents double predictions, auto-scored on over completion (`10` exact, `3` adjacent), live leaderboard over WebSocket.
-- **M5 Fan Chat:** Realtime match chat with a `5 messages / 10 seconds` sliding-window rate limit (`429`) and two-layer moderation (fast local rules + AI moderation) blocking abuse with HTTP `422`.
-- **M6 AI Features:**
-  - Async one-line ball commentary generated strictly from structured ball data—**never** blocks the live feed.
-  - Grounded *"Ask the match"* computes facts from stored data, refuses out-of-scope questions, and runs a post-generation **number-verification guardrail**.
-- **M7 Product Quality:** Mobile-first responsive dark emerald UI (widens to 2-column desktop match centre), loading/empty/error states, ARIA live regions, tabs, and keyboard focus support.
-- **Multi-Format Ball Simulator:** Supports `SUPER_OVER`, `BLITZ_2`, `MINI_5`, `T10`, `T20`, and `ODI`, 4 pitch modes (`balanced`, `batting_paradise`, `bowling_minefield`, `thriller`), scripted admin deliveries (`4`, `6`, `W`, `Wd`), and an always-live looping `demo` match (≤ 3s/ball) whose `seq` increases forever across match resets via `cycle_number`.
-- **Good-to-have & Bonuses:**
-  - **G1:** Redis pub/sub adapter (`REDIS_URL`) to scale WS hubs across 2+ instances.
-  - **G2:** AI innings summary with 3 grounded highlights at the end of each innings.
-  - **Bonus 1:** Offline-capable PWA (`manifest.webmanifest`, Service Worker, cached scorecard fallback).
-  - **Bonus 2:** Voice *"Ask the match"* (Web Speech API).
-  - **Bonus 3:** Web Push wicket notifications (VAPID support + browser alerts fallback).
+- **Realtime Scoreboard & Replay:** WebSocket hub at `/ws?matchId=<id>&since=<seq>` fans out every delivery in under a second. Reconnecting clients send their last `seq` and receive every missed ball in strict ascending order—zero gaps, zero duplicates—before resuming live updates.
+- **Accurate Cricket Scoring Engine:** Tracks runs, wickets, **legal balls only** for overs, extras (`wide`, `noball`, `bye`, `legbye`), strike rotation, run rate, required run rate, and fall of wickets.
+- **Multi-Format Ball Simulator:** Drives an always-live looping `demo` match (≤ 3s/ball) whose `seq` stays monotonically increasing across match cycles. Supports `SUPER_OVER`, `BLITZ_2`, `MINI_5`, `T10`, `T20`, and `ODI`, four pitch modes (`balanced`, `batting_paradise`, `bowling_minefield`, `thriller`), and scripted admin deliveries (`4`, `6`, `W`, `Wd`).
+- **Over Predictions & Live Leaderboard:** Fans predict the runs bucket (`0-5`, `6-10`, `11+`) before an over starts. Predictions lock on the very first ball (including wides/no-balls), enforce one entry per user per over in PostgreSQL, score automatically (`10` exact, `3` adjacent), and broadcast leaderboard updates live.
+- **Moderated Fan Chat:** Realtime match chat protected by a sliding-window rate limit (`5 messages / 10s` → HTTP `429`) and two-layer moderation (fast local rules + AI moderation) blocking abusive messages with HTTP `422`.
+- **Grounded AI Features:**
+  - *Async Ball Commentary:* One crisp line generated per ball strictly from structured delivery data—never blocking the live feed.
+  - *Ask the Match (Text + Voice):* Computes authoritative stats from stored match records, refuses out-of-scope questions, and runs a post-generation number-verification guard so no stat is ever invented.
+  - *Innings Summaries:* Generates a concise recap with 3 grounded highlights at the end of each innings.
+- **Authentication & Roles:** Email/password signup and login (bcrypt + Bearer JWT), **Google OAuth 2.0**, and server-enforced `fan` and `admin` roles.
+- **Horizontal Scaling:** Pub/sub adapter runs in-memory locally and switches automatically to Redis (`REDIS_URL`) to synchronize WebSocket hubs across multiple instances.
+- **Editorial & Player Discovery:**
+  - *Home Showcase:* Auto-scrolling real stadium photography across live matches alongside a horizontal live match strip with official team flags.
+  - *AI-Curated News & Videos:* Pulls real cricket stories/images from ESPNcricinfo and BBC Sport RSS plus official videos from YouTube Atom feeds, linking directly to the original sources and refreshing every 15 minutes.
+  - *International Players Hub:* Full squads (81 players across `IND`, `AUS`, `ENG`, `SA`, `NZ`, `PAK`, `SL`) with career format splits, SVG format breakdown & recent-form charts, and cached Wikimedia portraits.
+- **Progressive Web App & UX:** Toggleable Light/Dark mode, responsive mobile-first design, offline scorecard caching, Web Push wicket notifications (VAPID), keyboard navigation, and ARIA live regions.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, Vite, TypeScript, Custom CSS (Light/Dark themes), Service Worker PWA |
+| Backend | Node.js 20+, Express, `ws`, TypeScript, Zod |
+| Database | PostgreSQL (Render Postgres supported with SSL) |
+| Realtime Scaling | `ioredis` Pub/Sub (Upstash Redis compatible) with in-memory fallback |
+| AI Providers | Google Gemini (`gemini-3.1-flash-lite`) primary, Groq (`qwen/qwen3.8-27b`) fallback with 60s `429` cooldown |
+| Auth | JWT Bearer tokens, `bcryptjs`, Google Identity Services (ID token verification) |
+| Notifications | `web-push` (VAPID) + browser Notification API |
+| Testing | Vitest, Supertest, standalone WebSocket load benchmark |
 
 ---
 
@@ -31,97 +46,160 @@ Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)
 
 ### 1. Configure environment
 Copy `.env.example` to `.env` and fill in your values (never commit `.env`):
-- `DATABASE_URL` — your Render PostgreSQL connection string (`DATABASE_SSL=true`)
-- `JWT_SECRET` — any long random string
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — credentials for the seeded `admin` account
-- `GEMINI_API_KEY` and/or `GROQ_API_KEY` — free-tier keys (both optional; deterministic fallbacks keep the app functional even offline or rate-limited)
-- `REDIS_URL` — optional (leave blank for single-instance in-memory pub/sub)
-- `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — optional for Web Push (`npx web-push generate-vapid-keys`)
 
-### 2. Install, migrate, and seed
+```env
+PORT=3000
+CORS_ORIGIN=http://localhost:5173
+DATABASE_URL=postgresql://user:password@host:5432/krikbuzz
+DATABASE_SSL=true
+JWT_SECRET=replace-with-a-long-random-secret
+ADMIN_EMAIL=admin@krikbuzz.live
+ADMIN_PASSWORD=change-me-strong-password
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+GROQ_API_KEY=
+GROQ_MODEL=qwen/qwen3.8-27b
+GOOGLE_CLIENT_ID=
+REDIS_URL=
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:admin@krikbuzz.live
+VITE_API_URL=http://localhost:3000
+VITE_WS_URL=ws://localhost:3000
+```
+
+> **Tip:** When connecting to Render PostgreSQL from your local machine, use the **External Database URL**. Use the **Internal Database URL** when deployed on Render.
+
+### 2. Install & run
 ```bash
 npm install
-npm run db:migrate --workspace=server
-npm run db:seed --workspace=server
-```
-*(The server also runs idempotent migrations & seed automatically on boot when `DATABASE_URL` is set.)*
 
-### 3. Run in development
-```bash
-# Terminal 1 — API + WebSocket hub + looping demo simulator
+# Terminal 1 — API, WebSocket hub, auto-migrations, seed & demo simulator
 npm run dev:server
 
-# Terminal 2 — Mobile-first React client (proxies /api & /ws to :3000)
+# Terminal 2 — React client (http://localhost:5173, proxies /api & /ws to :3000)
 npm run dev:client
 ```
 
-### 4. Scaling across 2 instances (G1)
-With `REDIS_URL` set in `.env`:
+### 3. Multi-instance WebSocket scaling (optional)
+With `REDIS_URL` configured, run two API/WS servers pointing at the same Redis instance:
+
 ```bash
 # Instance 1 (runs simulator)
 PORT=3000 INSTANCE_ID=api-1 SIMULATOR_ENABLED=true npm run dev:server
 
-# Instance 2 (connects clients to the same Redis channel)
+# Instance 2 (serves clients over the same Redis channel)
 PORT=3001 INSTANCE_ID=api-2 SIMULATOR_ENABLED=false npm run dev:server
 ```
-Check `GET /api/health/runtime` on each port to confirm `busKind: "redis"` and active `wsConnections`.
+
+Check `GET /api/health/runtime` on either port to confirm `busKind: "redis"` and active `wsConnections`.
 
 ---
 
-## Required API & WebSocket Contract
+## API & WebSocket Contract
 
-| Endpoint | Auth | Notes |
+| Endpoint | Auth | Description |
 | --- | --- | --- |
-| `GET /api/health` | Public | Returns `{ "status": "ok" }` |
-| `POST /api/auth/signup` | Public | `{email, password, name}` → `{token, user}` (always role `fan`) |
+| `GET /api/health` | Public | Health check (`{ "status": "ok" }`) |
+| `GET /api/health/runtime` | Public | Instance ID, pub/sub bus mode, and active WS connection count |
+| `POST /api/auth/signup` | Public | `{email, password, name}` → `{token, user}` (assigns `fan` role) |
 | `POST /api/auth/login` | Public | `{email, password}` → `{token, user}` |
+| `POST /api/auth/google` | Public | `{credential}` → verifies Google ID token and returns `{token, user}` |
+| `GET /api/auth/me` | Bearer | Returns the authenticated user |
+| `GET /api/auth/config` | Public | Google OAuth availability and client ID |
 | `GET /api/matches` | Public | Lists matches with live scorecard snapshots |
+| `POST /api/matches` | Admin | Creates a new match in any supported format |
 | `GET /api/matches/:id/balls?since=<seq>` | Public | `{ "balls": [...] }` strictly after `seq`, ordered ascending |
-| `WS /ws?matchId=<id>&since=<seq>` | Public | JSON messages with `"type": "ball"` and increasing integer `"seq"` |
+| `WS /ws?matchId=<id>&since=<seq>` | Public | JSON stream; ball messages include `"type": "ball"` and increasing `"seq"` |
 | `POST /api/matches/:id/predictions` | Bearer | `{innings, over, bucket}` (`0-5`, `6-10`, `11+`), locked on ball 1 |
+| `GET /api/matches/:id/predictions/me` | Bearer | Logged-in user's predictions and next open over |
 | `GET /api/matches/:id/leaderboard` | Public | Ranked fan scores (`10` exact, `3` adjacent) |
-| `POST /api/matches/:id/chat` | Bearer | `{text}`, rate limited (`5 / 10s` → `429`), moderated (`422` on abuse) |
+| `GET /api/matches/:id/chat` | Public | Recent match chat history |
+| `POST /api/matches/:id/chat` | Bearer | `{text}` — rate limited (`5 / 10s` → `429`), moderated (`422`) |
 | `POST /api/matches/:id/ask` | Public | `{question}` → `{ "answer": "..." }` grounded strictly in stored stats |
-| `POST /api/matches/:id/simulate` | Admin | Triggers delivery/over/auto/reset/pitch-mode changes (`403` for fans) |
-
-Additional endpoints: `GET /api/auth/me`, `GET /api/matches/meta/options`, `POST /api/matches` (admin), `GET /api/matches/:id/simulator`, `GET /api/matches/:id/predictions/me`, `GET /api/matches/:id/chat`, `GET /api/matches/:id/summaries`, `GET /api/push/config`, `POST /api/matches/:id/push/subscribe`, `GET /api/health/runtime`.
+| `GET /api/matches/:id/summaries` | Public | Generated AI innings summaries (3 highlights each) |
+| `POST /api/matches/:id/simulate` | Admin | Controls delivery, over, pitch mode, auto-loop, and format reset |
+| `GET /api/news` | Public | Cached AI-curated trending news brief, stories, and YouTube videos |
+| `GET /api/players` | Public | International player directory with team, role, and search filters |
+| `GET /api/players/:slug` | Public | Player career profile with cached Wikimedia portrait |
+| `GET /api/push/config` | Public | Web Push availability and VAPID public key |
+| `POST /api/matches/:id/push/subscribe` | Optional | Registers a browser PushSubscription for wicket alerts |
 
 ---
 
-## Tests & Load Benchmark
+## Testing & Load Benchmark
 
 ```bash
 npm run typecheck
-npm test        # Unit, engine, WS 50-client, multi-instance, AI guard, and full contract tests
+npm test        # Unit, scoring engine, WS 50-client fan-out, multi-instance, AI guard & contract tests
 npm run build
 
 # Benchmark 50 concurrent WebSocket clients against a running server
-npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --waitMs 10000
+npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --waitMs 12000
 ```
 
 ---
 
-## Walkthrough Notes
+## Deployment
 
-### 1. How a reconnecting fan gets missed balls (zero gaps, zero duplicates)
-Each ball gets a monotonically increasing integer `seq` inside a Postgres transaction (`SELECT last_seq ... FOR UPDATE`). When the `demo` match finishes and loops forever, `cycle_number` increments to reset the scoreboard while `seq` keeps rising.
+- **Backend (Render Web Service):**
+  - Build command: `npm install --include=dev && npm run build:server`
+  - Start command: `npm run start --workspace=server`
+  - Health check path: `/api/health`
+  - Set `DATABASE_URL` to your Render Postgres **Internal Database URL** and `CORS_ORIGIN` to your Vercel URL.
+- **Frontend (Vercel):**
+  - Framework preset: `Vite`, Root Directory: `client`
+  - Set `VITE_API_URL=https://<your-render-service>.onrender.com` and `VITE_WS_URL=wss://<your-render-service>.onrender.com`.
+  - Add your Vercel URL under **Authorized JavaScript origins** in Google Cloud Console for OAuth.
 
-When a client reconnects to `/ws?matchId=<id>&since=<lastSeq>`:
-1. The server registers the socket in the match room **and** sets `replaying = true` **before** querying the database.
-2. Any live ball published while the DB query is in flight is pushed into that socket's temporary `buffer` instead of going straight out-of-order.
-3. All stored balls with `seq > since` are sent in ascending `seq` order while tracking `highestSentSeq`.
-4. The temporary `buffer` is drained, skipping any ball with `seq <= highestSentSeq` (deduplication) and forwarding newer ones.
-5. `replaying` flips to `false` and the client receives live updates directly.
+---
 
-### 2. How we stop the AI from inventing stats
-1. **Deterministic facts extraction:** `buildGroundedFacts()` computes every batter/bowler figure, top scorer, extras, fall of wickets, and over runs directly from our stored match state and ball records.
-2. **Scope/refusal gate:** Out-of-scope questions (weather, historical stats, career averages, future predictions, ticket prices, ball speed) are refused immediately before calling an LLM.
-3. **Strict grounding prompt:** Only the computed `MATCH_FACTS` JSON is sent, with explicit refusal instructions.
-4. **Post-generation number-verification guard:** `verifyNumbersGrounded()` parses every number in the LLM's reply and rejects the answer if any number does not exist in `MATCH_FACTS`, falling back to a deterministic fact-computed response.
-5. **Async commentary:** Ball commentary receives only that ball's structured JSON and runs *after* the live ball WS broadcast, so AI latency never slows down the feed.
+## Test Logins
 
-### 3. What breaks first at 100,000 concurrent fans
-1. **Single-node WebSocket fan-out & memory:** 100k open sockets exhaust one Node process's event-loop serialization time and OS file descriptors. *Fix:* Run horizontally scaled WS edge pods behind a load balancer using Redis pub/sub (already abstracted via `RealtimeEventBus`), pre-serialize each ball JSON string **once** per publish instead of per socket, and add sticky-less L4/L7 balancing or a dedicated edge fan-out layer (e.g., Centrifugo/Ably/Cloudflare Durable Objects).
-2. **Database reads on reconnect storms:** If a cellular blip drops 20k fans at once, 20k simultaneous `GET /balls?since=...` queries will saturate Render Postgres's small connection pool. *Fix:* Serve recent balls (`seq > N`) from a Redis sorted set / ring buffer cache (or read replicas) with jittered exponential backoff on client reconnects.
-3. **LLM rate limits & cost under fan chat / Q&A spikes:** Thousands of fans asking identical questions ("top scorer?") or spamming chat hit Gemini/Groq free-tier RPM limits. *Fix:* Cache `"Ask the match"` answers keyed by `(matchId, seq, normalizedQuestion)`, run fast local moderation before calling LLMs, and queue commentary once per ball (already 1 call per ball regardless of viewer count).
-4. **Postgres write/row-lock contention on leaderboards & predictions:** Heavy prediction submissions on ball 0.5 contend on indexes. *Fix:* Keep writes minimal (partition/index carefully), compute leaderboard rollups incrementally into a Redis Sorted Set (`ZINCRBY`) on over settlement instead of running full `GROUP BY` scans on every GET.
+- **Seeded Admin Account:** Configured via environment variables `ADMIN_EMAIL` and `ADMIN_PASSWORD` (default local email in `.env.example` is `admin@krikbuzz.live`; set your own strong password in `.env` and on Render). Admin access unlocks match creation and `POST /api/matches/:id/simulate`.
+- **Fan Accounts:** Use **Sign up** or **Continue with Google** inside the Login modal. Every public signup is automatically assigned the `fan` role server-side.
+
+---
+
+## Feature Status
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Auth & roles (email + Google OAuth) | Complete | Bcrypt, Bearer JWT, server-enforced `fan` / `admin` roles |
+| Live scoreboard & sequenced ball feed | Complete | Monotonic `seq`, legal-only overs, extras, strike rotation, run rate |
+| WebSocket fan-out & reconnect replay | Complete | Tested with 50 concurrent clients (< 1s) and mid-replay race buffering |
+| Multi-format ball simulator | Complete | `SUPER_OVER` to `ODI`, 4 pitch modes, looping `demo` match, admin actions |
+| Over predictions & live leaderboard | Complete | Locked on ball 1, DB unique constraint, `10` / `3` scoring, live updates |
+| Fan chat, rate limit & moderation | Complete | `5 / 10s` sliding window (`429`), local + AI moderation (`422`) |
+| AI ball commentary | Complete | Async, non-blocking, grounded in structured ball JSON only |
+| Ask the match (text + voice) | Complete | Facts-only grounding, out-of-scope refusal, number-verification guard |
+| Multi-instance Redis Pub/Sub scaling | Complete | `InMemoryEventBus` locally, Upstash `RedisEventBus` via `REDIS_URL` |
+| AI innings summaries | Complete | 3 grounded highlights generated automatically at innings end |
+| Offline PWA scorecard | Complete | Manifest, Service Worker (network-first HTML/API), cached score fallback |
+| Web Push wicket notifications | Complete | VAPID subscription API + browser alerts fallback |
+| Home hero, news/videos & players hub | Complete | Real stadium photos, RSS/YouTube AI digest, 81 international players |
+| Light / Dark mode toggle | Complete | Persisted in `localStorage` across every view |
+
+---
+
+## AI Usage Log
+
+### Runtime AI (Inside the App)
+- **Primary provider:** Google Gemini (`gemini-3.1-flash-lite`) — chosen after live latency benchmarking (`~464ms` per commentary call).
+- **Fallback provider:** Groq (`qwen/qwen3.8-27b`) — automatic failover with a 60-second per-provider cooldown on HTTP `429`.
+- **Where AI is called:**
+  - *Ball commentary:* 1 async call per delivery from structured ball JSON only.
+  - *Chat moderation:* 1 call per clean chat message after fast local profanity/threat rules pass.
+  - *Ask the match:* 1 call per in-scope question using computed `MATCH_FACTS` JSON, checked by a post-generation number-verification guardrail.
+  - *Innings summary:* 1 call per completed innings returning 3 grounded highlights.
+  - *Trending news brief:* 1 cached call every 15 minutes selecting the featured story and summarizing fetched ESPNcricinfo/BBC headlines.
+- **Zero-quota resilience:** Unit and contract tests use offline mock LLM clients; deterministic fallbacks keep every endpoint functional when keys are unset or rate-limited.
+
+### Development AI Usage
+- Built iteratively with AI coding assistance (Antigravity / Gemini) for scaffolding, TypeScript modules, test suites, documentation, and UI refinement—with human review at every step, incremental Git commits, manual environment verification (Render Postgres, Upstash Redis, Gemini, Groq, Google OAuth, VAPID), and live browser checks.
+
+---
+
+## Architecture & Trade-offs
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full system diagram, PostgreSQL ER diagram, reconnect replay sequence diagram, anti-hallucination pipeline, engineering trade-offs, and 100,000-fan scaling analysis.

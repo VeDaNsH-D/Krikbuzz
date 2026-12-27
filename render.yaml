@@ -3,7 +3,7 @@ services:
     name: krikbuzz-api
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build:server
+    buildCommand: npm install --include=dev && npm run build:server
     startCommand: npm run start --workspace=server
     healthCheckPath: /api/health
     envVars:
@@ -17,6 +17,12 @@ services:
         value: "2500"
       - key: DEMO_MATCH_FORMAT
         value: BLITZ_2
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GROQ_MODEL
+        value: qwen/qwen3.8-27b
+      - key: VAPID_SUBJECT
+        value: mailto:admin@krikbuzz.live
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
@@ -25,11 +31,19 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: ADMIN_NAME
+        value: Match Admin
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       - key: REDIS_URL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
         sync: false
       - key: CORS_ORIGIN
         sync: false
