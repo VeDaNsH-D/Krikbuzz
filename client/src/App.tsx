@@ -10,6 +10,11 @@ import { AdminPanel } from "./components/AdminPanel";
 import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
 import { BallFeed } from "./components/BallFeed";
+import {
+  ballToCelebration,
+  CelebrationBanner,
+  type CelebrationEvent,
+} from "./components/CelebrationBanner";
 import { ChatTab } from "./components/ChatTab";
 import { HomeHero } from "./components/HomeHero";
 import { MatchMomentum } from "./components/MatchMomentum";
@@ -70,8 +75,22 @@ export function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [summaries, setSummaries] = useState<InningsSummary[]>([]);
   const [wicketAlerts, setWicketAlerts] = useState(false);
+  const [radioEnabled, setRadioEnabled] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
 
   const activeMatch = matches.find((m) => m.id === matchId) ?? null;
+
+  useEffect(() => {
+    if (!celebration) return;
+    const t = window.setTimeout(() => setCelebration(null), 2400);
+    return () => window.clearTimeout(t);
+  }, [celebration]);
+
+  useEffect(() => {
+    if (!radioEnabled && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, [radioEnabled]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -242,6 +261,17 @@ export function App() {
         const sameCycle = prev.filter((b) => b.cycleNumber === ball.cycleNumber);
         return [ball, ...sameCycle].slice(0, 50);
       });
+      const celeb = ballToCelebration(ball);
+      if (celeb && view === "match") {
+        setCelebration(celeb);
+        if ((celeb.kind === "wicket" || celeb.kind === "six") && "vibrate" in navigator) {
+          try {
+            navigator.vibrate(celeb.kind === "wicket" ? [120, 60, 120] : 80);
+          } catch {
+            // ignore unsupported vibration
+          }
+        }
+      }
       if (
         wicketAlerts &&
         ball.isWicket &&
@@ -260,6 +290,17 @@ export function App() {
       setBalls((prev) =>
         prev.map((b) => (b.seq === seq ? { ...b, commentary } : b))
       );
+      if (radioEnabled && commentary && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(commentary);
+          utter.lang = "en-IN";
+          utter.rate = 1.06;
+          window.speechSynthesis.speak(utter);
+        } catch {
+          // ignore speech synthesis errors
+        }
+      }
     },
     onChat: (msg) => {
       setChatMessages((prev) =>
@@ -605,7 +646,14 @@ export function App() {
                 </div>
 
                 <div role="tabpanel">
-                  {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
+                  {tab === "feed" && (
+                    <BallFeed
+                      balls={balls}
+                      loading={loadingBalls}
+                      radioEnabled={radioEnabled}
+                      onToggleRadio={() => setRadioEnabled((v) => !v)}
+                    />
+                  )}
                   {tab === "scorecard" && (
                     <ScorecardTab
                       matchId={matchId}
@@ -641,6 +689,8 @@ export function App() {
           </main>
         </>
       )}
+
+      <CelebrationBanner event={celebration} />
 
       {showAuth && (
         <AuthModal
