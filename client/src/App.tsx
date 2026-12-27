@@ -32,8 +32,20 @@ import type {
 
 type ActiveTab = "feed" | "predict" | "chat" | "ask";
 type AppView = "home" | "match" | "players";
+type ThemeMode = "dark" | "light";
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem("krikbuzz_theme");
+    if (saved === "light" || saved === "dark") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "dark";
+}
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [view, setView] = useState<AppView>("home");
   const [user, setUser] = useState<User | null>(null);
   const [showAuth, setShowAuth] = useState(false);
@@ -58,6 +70,15 @@ export function App() {
   const [wicketAlerts, setWicketAlerts] = useState(false);
 
   const activeMatch = matches.find((m) => m.id === matchId) ?? null;
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("krikbuzz_theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   // Restore session if token exists
   useEffect(() => {
@@ -384,6 +405,30 @@ export function App() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="btn btn-sm theme-toggle-btn"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            >
+              {theme === "dark" ? (
+                <>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                  <span className="theme-label">Light</span>
+                </>
+              ) : (
+                <>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+                  </svg>
+                  <span className="theme-label">Dark</span>
+                </>
+              )}
+            </button>
             <WicketAlertButton
               matchId={matchId}
               enabled={wicketAlerts}
