@@ -242,9 +242,11 @@ export interface CricketVideo {
 export interface NewsHubPayload {
   digest: string;
   featured: NewsArticle | null;
+  trending: NewsArticle[];
   latest: NewsArticle[];
   videos: CricketVideo[];
   updatedAt: string;
+  nextRefreshAt?: string;
   aiSource: "gemini" | "groq" | "fallback";
 }
 

@@ -16,7 +16,7 @@ flowchart LR
     Redis[("Redis Pub/Sub\n(Upstash · optional)")]
     Gemini["Gemini API\n(gemini-3.1-flash-lite)"]
     Groq["Groq API\n(qwen/qwen3.8-27b)"]
-    Feeds["Public Feeds\n(ESPNcricinfo · BBC · YouTube · Wikipedia)"]
+    Feeds["Public Feeds\n(ESPNcricinfo · BBC · Google News · YouTube · Wikipedia)"]
     Push["Web Push Services\n(VAPID)"]
 
     Client -- "REST (HTTPS + Bearer JWT)" --> API
@@ -29,7 +29,7 @@ flowchart LR
     Sim -. "Async commentary & summary" .-> Gemini
     API -. "Moderation & Ask Q&A" .-> Gemini
     Gemini -. "429 cooldown / fallback" .-> Groq
-    API -. "Cached 15m TTL" .-> Feeds
+    API -. "Cached 24h (daily)" .-> Feeds
     Sim -. "Async wicket alerts" .-> Push
 ```
 

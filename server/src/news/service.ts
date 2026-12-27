@@ -24,9 +24,11 @@ export interface CricketVideo {
 export interface NewsHubPayload {
   digest: string;
   featured: NewsArticle | null;
+  trending: NewsArticle[];
   latest: NewsArticle[];
   videos: CricketVideo[];
   updatedAt: string;
+  nextRefreshAt: string;
   aiSource: "gemini" | "groq" | "fallback";
 }
 
@@ -34,12 +36,17 @@ const NEWS_FEEDS = [
   {
     source: "ESPNcricinfo",
     url: "https://www.espncricinfo.com/rss/content/story/feeds/0.xml",
-    maxItems: 14,
+    maxItems: 28,
   },
   {
     source: "BBC Sport",
     url: "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
-    maxItems: 10,
+    maxItems: 20,
+  },
+  {
+    source: "Google News",
+    url: "https://news.google.com/rss/search?q=cricket+when:2d&hl=en-IN&gl=IN&ceid=IN:en",
+    maxItems: 20,
   },
 ];
 
@@ -47,12 +54,13 @@ const VIDEO_FEEDS = [
   {
     channel: "cricket.com.au",
     url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCkBY0aHJP9BwjZLDYxAQrKg",
-    maxItems: 8,
+    maxItems: 10,
   },
 ];
 
-const CACHE_TTL_MS = 15 * 60 * 1000;
-const MANUAL_REFRESH_COOLDOWN_MS = 60 * 1000;
+// Update once every 24 hours (daily edition)
+export const DAILY_REFRESH_MS = 24 * 60 * 60 * 1000;
+const MANUAL_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
 
 function decodeEntities(raw: string): string {
   return raw
@@ -90,7 +98,7 @@ function extractAttr(block: string, tagName: string, attrName: string): string {
   return match ? decodeEntities(match[1]) : "";
 }
 
-export function parseRssItems(xml: string, source: string, maxItems = 12): NewsArticle[] {
+export function parseRssItems(xml: string, source: string, maxItems = 20): NewsArticle[] {
   const matches = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
   const results: NewsArticle[] = [];
 
@@ -100,7 +108,14 @@ export function parseRssItems(xml: string, source: string, maxItems = 12): NewsA
     const url = extractTag(block, "link");
     if (!title || !url || !/^https?:\/\//i.test(url)) continue;
 
-    const description = extractTag(block, "description").slice(0, 260);
+    // Strip Google News trailing " - Source Name" suffix when source tag is present
+    const pubSource = extractTag(block, "source") || source;
+    const cleanTitle =
+      source === "Google News" && pubSource !== source
+        ? title.replace(new RegExp(`\\s*-\\s*${pubSource.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), "").trim()
+        : title;
+
+    const description = extractTag(block, "description").slice(0, 240);
     const pubRaw = extractTag(block, "pubDate");
     const parsedDate = pubRaw ? new Date(pubRaw) : new Date();
     const publishedAt = Number.isNaN(parsedDate.getTime())
@@ -118,13 +133,13 @@ export function parseRssItems(xml: string, source: string, maxItems = 12): NewsA
 
     results.push({
       id: `${source.toLowerCase().replace(/\s+/g, "-")}-${results.length}-${url.slice(-16)}`,
-      title,
+      title: cleanTitle || title,
       url,
       description,
       imageUrl,
-      source,
+      source: pubSource,
       publishedAt,
-      tag: inferTag(title),
+      tag: inferTag(cleanTitle || title),
     });
   }
 
@@ -173,7 +188,7 @@ function inferTag(title: string): string {
   if (/\b(test|ashes|mcg|scg|lords|day \d)\b/.test(t)) return "TEST";
   if (/\b(t20i|t20|super over)\b/.test(t)) return "T20I";
   if (/\b(odi|one-day)\b/.test(t)) return "ODI";
-  if (/\b(ipl|bbl|wbbl|psl|league)\b/.test(t)) return "LEAGUE";
+  if (/\b(ipl|bbl|wbbl|psl|league|auction)\b/.test(t)) return "LEAGUE";
   if (/\b(injur|ruled out|squad|call-up|captain)\b/.test(t)) return "SQUAD";
   if (/\b(women|wpl|wbbl)\b/.test(t)) return "WOMEN";
   return "NEWS";
@@ -191,7 +206,7 @@ function deduplicateArticles(items: NewsArticle[]): NewsArticle[] {
   return out;
 }
 
-async function fetchText(url: string, timeoutMs = 6000): Promise<string | null> {
+async function fetchText(url: string, timeoutMs = 6500): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -219,9 +234,9 @@ export class CricketNewsService {
 
   constructor(private llm?: LlmClient) {}
 
-  startAutoRefresh(intervalMs = CACHE_TTL_MS): void {
+  startAutoRefresh(intervalMs = DAILY_REFRESH_MS): void {
     this.stopAutoRefresh();
-    // Warm cache asynchronously so server boot stays instant
+    // Warm daily edition asynchronously so server boot stays instant
     void this.getHub(false).catch(() => {});
     this.refreshTimer = setInterval(() => {
       void this.getHub(true).catch(() => {});
@@ -237,7 +252,7 @@ export class CricketNewsService {
 
   async getHub(force = false): Promise<NewsHubPayload> {
     const age = Date.now() - this.lastFetchAt;
-    if (this.cache && !force && age < CACHE_TTL_MS) {
+    if (this.cache && !force && age < DAILY_REFRESH_MS) {
       return this.cache;
     }
     if (this.cache && force && age < MANUAL_REFRESH_COOLDOWN_MS) {
@@ -276,25 +291,43 @@ export class CricketNewsService {
     const videos = videoBatches
       .flat()
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-      .slice(0, 6);
+      .slice(0, 8);
 
     const { featuredIndex, digest, aiSource } = await this.curateWithAi(articles);
 
     const featured = articles[featuredIndex] ?? articles[0] ?? null;
-    const latest = articles.filter((a) => !featured || a.url !== featured.url).slice(0, 8);
+    const remaining = articles.filter((a) => !featured || a.url !== featured.url);
 
+    // Prefer illustrated stories for the secondary Trending Stories grid (6 stories)
+    const trending = [
+      ...remaining.filter((a) => Boolean(a.imageUrl)),
+      ...remaining.filter((a) => !a.imageUrl),
+    ].slice(0, 6);
+
+    const usedUrls = new Set<string>([
+      ...(featured ? [featured.url] : []),
+      ...trending.map((t) => t.url),
+    ]);
+
+    // 16 distinct Latest News headlines (fall back to remaining if feeds returned fewer)
+    const distinctLatest = remaining.filter((a) => !usedUrls.has(a.url));
+    const latest = (distinctLatest.length >= 12 ? distinctLatest : remaining).slice(0, 16);
+
+    const now = Date.now();
     const payload: NewsHubPayload = {
       digest,
       featured,
+      trending,
       latest,
       videos,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(now).toISOString(),
+      nextRefreshAt: new Date(now + DAILY_REFRESH_MS).toISOString(),
       aiSource,
     };
 
     if (articles.length > 0 || videos.length > 0 || !this.cache) {
       this.cache = payload;
-      this.lastFetchAt = Date.now();
+      this.lastFetchAt = now;
     }
     return this.cache;
   }
@@ -310,18 +343,18 @@ export class CricketNewsService {
     if (articles.length === 0) {
       return {
         featuredIndex: 0,
-        digest: "Latest cricket stories will appear here as soon as feeds refresh.",
+        digest: "Latest cricket stories will appear here as soon as the daily edition refreshes.",
         aiSource: "fallback",
       };
     }
 
-    const fallbackDigest = `Trending now: ${articles
+    const fallbackDigest = `Today's top cricket stories: ${articles
       .slice(0, 3)
       .map((a) => a.title)
       .join(" · ")}.`;
 
     if (this.llm && this.llm.isConfigured()) {
-      const topList = articles.slice(0, 10).map((a, i) => ({
+      const topList = articles.slice(0, 14).map((a, i) => ({
         index: i,
         title: a.title,
         source: a.source,
@@ -329,12 +362,12 @@ export class CricketNewsService {
       }));
 
       const res = await this.llm.generate(
-        `Headlines:\n${JSON.stringify(topList)}\n\nRespond ONLY with JSON: {"featuredIndex": <number from list, prefer hasImage=true>, "digest": "<2 crisp sentences summarizing today's biggest cricket storylines strictly from these headlines>"}`,
+        `Headlines:\n${JSON.stringify(topList)}\n\nRespond ONLY with JSON: {"featuredIndex": <number from list, prefer hasImage=true>, "digest": "<2-3 crisp sentences summarizing today's biggest cricket storylines strictly from these headlines>"}`,
         {
           system:
-            "You are the Krikbuzz Live news editor. Summarize ONLY the real headlines provided. Never invent scores, names, or stories not in the list.",
+            "You are the Krikbuzz Live daily news editor. Summarize ONLY the real headlines provided. Never invent scores, names, or stories not in the list.",
           temperature: 0.2,
-          maxTokens: 160,
+          maxTokens: 180,
           timeoutMs: 4500,
           jsonMode: true,
         }

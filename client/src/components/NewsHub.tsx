@@ -35,29 +35,29 @@ export function NewsHub() {
 
   useEffect(() => {
     void loadNews(false);
-    // Keep client synced with backend 15-min AI refresh cycle
+    // Sync client hourly with the server's daily (24h) edition cache
     const timer = window.setInterval(() => {
       void loadNews(false);
-    }, 5 * 60 * 1000);
+    }, 60 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, [loadNews]);
 
   return (
     <section id="news-hub" className="news-section" aria-label="Trending cricket news and videos">
-      {/* AI Trending Digest Strip */}
+      {/* Daily AI Trending Digest Strip */}
       <div className="digest-banner">
         <div className="digest-content">
           <div className="row" style={{ gap: "0.45rem", marginBottom: "0.25rem" }}>
-            <span className="badge badge-accent">AI Trending Brief</span>
+            <span className="badge badge-accent">Daily AI Edition</span>
             {hub && (
               <span className="muted" style={{ fontSize: "0.72rem" }}>
-                Curated via {hub.aiSource} · Updated {timeAgo(hub.updatedAt)}
+                Updates once a day · Curated via {hub.aiSource} · Updated {timeAgo(hub.updatedAt)}
               </span>
             )}
           </div>
           <p className="digest-text">
             {loading
-              ? "Pulling trending cricket headlines, images, and videos..."
+              ? "Pulling today's trending cricket headlines, stories, and videos..."
               : hub?.digest ?? error ?? "No trending updates right now."}
           </p>
         </div>
@@ -76,15 +76,22 @@ export function NewsHub() {
         <div className="card empty-state">{error}</div>
       ) : (
         <div className="editorial-grid">
-          {/* Left column: Latest News */}
+          {/* Left column: Latest News (16 headlines) */}
           <div className="card editorial-col">
-            <h2 className="editorial-heading">Latest News</h2>
+            <div className="editorial-col-head">
+              <h2 className="editorial-heading">Latest News</h2>
+              {hub && (
+                <span className="muted" style={{ fontSize: "0.7rem" }}>
+                  {hub.latest.length} stories
+                </span>
+              )}
+            </div>
             {loading ? (
               <div className="empty-state">Loading headlines...</div>
             ) : !hub || hub.latest.length === 0 ? (
               <div className="empty-state">No articles available right now.</div>
             ) : (
-              <div className="news-list">
+              <div className="news-list news-list-tall">
                 {hub.latest.map((item) => (
                   <a
                     key={item.id}
@@ -107,70 +114,130 @@ export function NewsHub() {
             )}
           </div>
 
-          {/* Center column: Featured Trending Story */}
+          {/* Center column: Hero + 6 Trending Stories grid */}
           <div className="card editorial-col editorial-featured">
-            <h2 className="editorial-heading">Trending Story</h2>
-            {loading ? (
-              <div className="empty-state">Selecting top trending story...</div>
-            ) : hub?.featured ? (
-              <a
-                href={hub.featured.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="featured-story"
-              >
-                <div className="featured-media">
-                  {hub.featured.imageUrl && !brokenImages[hub.featured.id] ? (
-                    <img
-                      src={hub.featured.imageUrl}
-                      alt={hub.featured.title}
-                      loading="lazy"
-                      onError={() =>
-                        setBrokenImages((prev) => ({
-                          ...prev,
-                          [hub.featured!.id]: true,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <div className="featured-fallback" aria-hidden="true">
-                      <span>KRIKBUZZ</span>
-                      <small>{hub.featured.tag ?? "TRENDING"}</small>
-                    </div>
-                  )}
-                  <span className="featured-source-pill">
-                    {hub.featured.source}
-                  </span>
-                </div>
+            <div className="editorial-col-head">
+              <h2 className="editorial-heading">Trending Stories</h2>
+              {hub && (
+                <span className="muted" style={{ fontSize: "0.7rem" }}>
+                  {(hub.trending?.length ?? 0) + (hub.featured ? 1 : 0)} featured
+                </span>
+              )}
+            </div>
 
-                <div className="featured-body">
-                  <div className="news-list-meta" style={{ marginBottom: "0.45rem" }}>
-                    {hub.featured.tag && <span className="news-tag">{hub.featured.tag}</span>}
-                    <span>{timeAgo(hub.featured.publishedAt)}</span>
+            {loading ? (
+              <div className="empty-state">Selecting top trending stories...</div>
+            ) : hub?.featured ? (
+              <>
+                <a
+                  href={hub.featured.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="featured-story"
+                >
+                  <div className="featured-media">
+                    {hub.featured.imageUrl && !brokenImages[hub.featured.id] ? (
+                      <img
+                        src={hub.featured.imageUrl}
+                        alt={hub.featured.title}
+                        loading="lazy"
+                        onError={() =>
+                          setBrokenImages((prev) => ({
+                            ...prev,
+                            [hub.featured!.id]: true,
+                          }))
+                        }
+                      />
+                    ) : (
+                      <div className="featured-fallback" aria-hidden="true">
+                        <span>KRIKBUZZ</span>
+                        <small>{hub.featured.tag ?? "TRENDING"}</small>
+                      </div>
+                    )}
+                    <span className="featured-source-pill">
+                      {hub.featured.source}
+                    </span>
                   </div>
-                  <h3 className="featured-title">{hub.featured.title}</h3>
-                  {hub.featured.description && (
-                    <p className="featured-desc">{hub.featured.description}</p>
-                  )}
-                  <span className="read-original">
-                    Read original on {hub.featured.source} ↗
-                  </span>
-                </div>
-              </a>
+
+                  <div className="featured-body">
+                    <div className="news-list-meta" style={{ marginBottom: "0.45rem" }}>
+                      {hub.featured.tag && <span className="news-tag">{hub.featured.tag}</span>}
+                      <span>{timeAgo(hub.featured.publishedAt)}</span>
+                    </div>
+                    <h3 className="featured-title">{hub.featured.title}</h3>
+                    {hub.featured.description && (
+                      <p className="featured-desc">{hub.featured.description}</p>
+                    )}
+                    <span className="read-original">
+                      Read original on {hub.featured.source} ↗
+                    </span>
+                  </div>
+                </a>
+
+                {hub.trending && hub.trending.length > 0 && (
+                  <div className="trending-subgrid">
+                    {hub.trending.map((story) => (
+                      <a
+                        key={story.id}
+                        href={story.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="trending-mini-card"
+                      >
+                        <div className="trending-mini-media">
+                          {story.imageUrl && !brokenImages[story.id] ? (
+                            <img
+                              src={story.imageUrl}
+                              alt={story.title}
+                              loading="lazy"
+                              onError={() =>
+                                setBrokenImages((prev) => ({
+                                  ...prev,
+                                  [story.id]: true,
+                                }))
+                              }
+                            />
+                          ) : (
+                            <div className="featured-fallback mini" aria-hidden="true">
+                              <span>{story.tag ?? "NEWS"}</span>
+                            </div>
+                          )}
+                          <span className="trending-mini-source">{story.source}</span>
+                        </div>
+                        <div className="trending-mini-body">
+                          <div className="trending-mini-title">{story.title}</div>
+                          <div className="news-list-meta">
+                            {story.tag && <span className="news-tag">{story.tag}</span>}
+                            <span>{timeAgo(story.publishedAt)}</span>
+                            <span className="news-ext" aria-hidden="true">↗</span>
+                          </div>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="empty-state">No featured story available.</div>
+              <div className="empty-state">No featured stories available.</div>
             )}
           </div>
 
-          {/* Right column: Featured Videos */}
+          {/* Right column: Featured Videos (8 videos) */}
           <div id="videos-hub" className="card editorial-col">
-            <h2 className="editorial-heading">Featured Videos</h2>
+            <div className="editorial-col-head">
+              <h2 className="editorial-heading">Featured Videos</h2>
+              {hub && (
+                <span className="muted" style={{ fontSize: "0.7rem" }}>
+                  {hub.videos.length} videos
+                </span>
+              )}
+            </div>
             {loading ? (
               <div className="empty-state">Loading videos...</div>
             ) : !hub || hub.videos.length === 0 ? (
               <div className="empty-state">No videos available right now.</div>
             ) : (
-              <div className="video-list">
+              <div className="video-list video-list-tall">
                 {hub.videos.map((vid) => (
                   <a
                     key={vid.id}

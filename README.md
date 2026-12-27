@@ -22,7 +22,7 @@ Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)
 - **Horizontal Scaling:** Pub/sub adapter runs in-memory locally and switches automatically to Redis (`REDIS_URL`) to synchronize WebSocket hubs across multiple instances.
 - **Editorial & Player Discovery:**
   - *Home Showcase:* Auto-scrolling real stadium photography across live matches alongside a horizontal live match strip with official team flags.
-  - *AI-Curated News & Videos:* Pulls real cricket stories/images from ESPNcricinfo and BBC Sport RSS plus official videos from YouTube Atom feeds, linking directly to the original sources and refreshing every 15 minutes.
+  - *AI-Curated News & Videos:* Daily edition pulling real cricket stories & images from ESPNcricinfo, BBC Sport, and Google News RSS plus official videos from YouTube Atom feeds, linking directly to the original sources and refreshing once every 24 hours.
   - *International Players Hub:* Full squads (81 players across `IND`, `AUS`, `ENG`, `SA`, `NZ`, `PAK`, `SL`) with career format splits, SVG format breakdown & recent-form charts, cached Wikimedia portraits, and a **Head-to-Head Player Comparison** duel view.
 - **Progressive Web App & UX:** Toggleable Light/Dark mode, responsive mobile-first design, offline scorecard caching, Web Push wicket notifications (VAPID), keyboard navigation, and ARIA live regions.
 
@@ -198,7 +198,7 @@ npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --w
   - *Chat moderation:* 1 call per clean chat message after fast local profanity/threat rules pass.
   - *Ask the match:* Cached per `(matchId, lastSeq, normalizedQuestion)` (200 entries) so repeat queries cost 0 calls until the next ball; uncached in-scope questions use computed `MATCH_FACTS` JSON + post-generation number-verification guardrail.
   - *Innings summary:* 1 call per completed innings returning 3 grounded highlights.
-  - *Trending news brief:* 1 cached call every 15 minutes selecting the featured story and summarizing fetched ESPNcricinfo/BBC headlines.
+  - *Trending news brief:* 1 cached daily edition call every 24 hours selecting the featured story and summarizing fetched ESPNcricinfo, BBC Sport, and Google News headlines.
 - **Zero-quota resilience:** Unit and contract tests use offline mock LLM clients; deterministic fallbacks keep every endpoint functional when keys are unset or rate-limited.
 
 ### Development AI Usage

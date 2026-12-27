@@ -3259,6 +3259,103 @@ textarea {
   margin-top: 0.1rem;
 }
 
+/* Expanded Daily Trending Stories & Latest News Grid */
+.editorial-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.editorial-col-head .editorial-heading {
+  margin-bottom: 0;
+}
+
+.news-list-tall,
+.video-list-tall {
+  max-height: 920px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.trending-subgrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+
+@media (min-width: 600px) {
+  .trending-subgrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.trending-mini-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.trending-mini-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.trending-mini-media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #071410;
+  overflow: hidden;
+}
+
+.trending-mini-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.featured-fallback.mini {
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+}
+
+.trending-mini-source {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  padding: 0.14rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(6, 16, 13, 0.85);
+  color: #ffffff;
+}
+
+.trending-mini-body {
+  padding: 0.65rem 0.72rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.trending-mini-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.34;
+  color: var(--text);
+}
+
 /* Sachin Login Panel (unobstructed portrait + clean top badge) */
 .auth-art-sachin {
   object-position: center 12%;

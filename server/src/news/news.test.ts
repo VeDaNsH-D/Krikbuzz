@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRssItems, parseYouTubeAtom } from "./service.js";
+import { DAILY_REFRESH_MS, parseRssItems, parseYouTubeAtom } from "./service.js";
 
 describe("CricketNewsService parsers", () => {
   it("parses ESPNcricinfo RSS with coverImages and upgrades http images to https", () => {
@@ -41,5 +41,26 @@ describe("CricketNewsService parsers", () => {
     expect(vids[0].videoId).toBe("Ny82Ec7MWIQ");
     expect(vids[0].thumbnailUrl).toBe("https://i.ytimg.com/vi/Ny82Ec7MWIQ/hqdefault.jpg");
     expect(vids[0].url).toBe("https://www.youtube.com/watch?v=Ny82Ec7MWIQ");
+  });
+
+  it("strips trailing source name from Google News items and uses a 24-hour refresh cadence", () => {
+    const xml = `
+      <rss><channel>
+        <item>
+          <title>Bumrah returns to India ODI squad - Cricbuzz</title>
+          <source>Cricbuzz</source>
+          <description>Fast bowler cleared for selection.</description>
+          <link>https://news.google.com/rss/articles/example</link>
+          <pubDate>Sun, 27 Dec 2026 09:00:00 GMT</pubDate>
+        </item>
+      </channel></rss>
+    `;
+
+    const items = parseRssItems(xml, "Google News");
+    expect(items).toHaveLength(1);
+    expect(items[0].title).toBe("Bumrah returns to India ODI squad");
+    expect(items[0].source).toBe("Cricbuzz");
+    expect(items[0].tag).toBe("ODI");
+    expect(DAILY_REFRESH_MS).toBe(24 * 60 * 60 * 1000);
   });
 });
