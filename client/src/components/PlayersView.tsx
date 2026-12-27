@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { FormatStatLine, PlayerFormat, PlayerProfile } from "../types";
+import { PlayerCompare } from "./PlayerCompare";
 import { TeamBadge } from "./TeamBadge";
 
 const TEAM_GLOW: Record<string, string> = {
@@ -164,6 +165,8 @@ function RecentFormChart({
 }
 
 export function PlayersView() {
+  const [subMode, setSubMode] = useState<"profile" | "compare">("profile");
+  const [allPlayers, setAllPlayers] = useState<PlayerProfile[]>([]);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
   const [team, setTeam] = useState("ALL");
   const [role, setRole] = useState("all");
@@ -173,6 +176,13 @@ export function PlayersView() {
   const [format, setFormat] = useState<"All" | PlayerFormat>("All");
   const [loading, setLoading] = useState(true);
   const [photoBroken, setPhotoBroken] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    api
+      .listPlayers()
+      .then((res) => setAllPlayers(res.players))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -230,6 +240,27 @@ export function PlayersView() {
     <section className="players-shell" aria-label="Player profiles and career statistics">
       {/* Filter & search bar */}
       <div className="players-toolbar card">
+        <div className="pd-seg" role="tablist" aria-label="Players view mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subMode === "profile"}
+            className={`pd-seg-btn ${subMode === "profile" ? "active" : ""}`}
+            onClick={() => setSubMode("profile")}
+          >
+            Profile
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subMode === "compare"}
+            className={`pd-seg-btn ${subMode === "compare" ? "active" : ""}`}
+            onClick={() => setSubMode("compare")}
+          >
+            Compare
+          </button>
+        </div>
+
         <input
           type="search"
           className="input players-search"
@@ -269,22 +300,26 @@ export function PlayersView() {
         </select>
       </div>
 
-      {/* Horizontal roster picker */}
-      <div className="roster-strip">
-        {players.map((p) => (
-          <button
-            key={p.slug}
-            type="button"
-            className={`roster-pill ${p.slug === activePlayer?.slug ? "active" : ""}`}
-            onClick={() => setSelectedSlug(p.slug)}
-          >
-            <TeamBadge short={p.teamShort} size="sm" />
-            <span>{p.name}</span>
-          </button>
-        ))}
-      </div>
+      {subMode === "compare" ? (
+        <PlayerCompare allPlayers={allPlayers.length > 0 ? allPlayers : players} />
+      ) : (
+        <>
+          {/* Horizontal roster picker */}
+          <div className="roster-strip">
+            {players.map((p) => (
+              <button
+                key={p.slug}
+                type="button"
+                className={`roster-pill ${p.slug === activePlayer?.slug ? "active" : ""}`}
+                onClick={() => setSelectedSlug(p.slug)}
+              >
+                <TeamBadge short={p.teamShort} size="sm" />
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
 
-      {loading && !activePlayer ? (
+          {loading && !activePlayer ? (
         <div className="card empty-state">Loading player profiles...</div>
       ) : !activePlayer || !stats ? (
         <div className="card empty-state">No players matched your filter.</div>
@@ -499,6 +534,8 @@ export function PlayersView() {
             />
           </div>
         </div>
+      )}
+        </>
       )}
     </section>
   );
