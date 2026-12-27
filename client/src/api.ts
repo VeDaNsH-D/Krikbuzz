@@ -3,6 +3,7 @@ import type {
   ChatMessage,
   InningsSummary,
   LeaderboardEntry,
+  MatchDetail,
   MatchSummary,
   MetaOptions,
   NewsHubPayload,
@@ -127,6 +128,12 @@ export const api = {
 
   listMatches() {
     return apiRequest<{ matches: MatchSummary[] }>("/api/matches");
+  },
+
+  getMatchDetail(matchId: string) {
+    return apiRequest<{ match: MatchDetail }>(
+      `/api/matches/${encodeURIComponent(matchId)}`
+    );
   },
 
   getMetaOptions() {

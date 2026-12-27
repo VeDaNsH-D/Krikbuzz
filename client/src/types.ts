@@ -31,6 +31,83 @@ export interface ScoreSnapshot {
   cycleNumber: number;
 }
 
+export interface BatterStats {
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  isOut: boolean;
+  dismissalText: string | null;
+  strikeRate: number;
+}
+
+export interface BowlerStats {
+  name: string;
+  legalBalls: number;
+  overs: string;
+  runsConceded: number;
+  wickets: number;
+  economy: number;
+  wides: number;
+  noBalls: number;
+}
+
+export interface InningsState {
+  innings: 1 | 2;
+  battingTeam: string;
+  battingTeamShort: string;
+  bowlingTeam: string;
+  bowlingTeamShort: string;
+  runs: number;
+  wickets: number;
+  legalBalls: number;
+  overs: string;
+  runRate: number;
+  extras: {
+    total: number;
+    wides: number;
+    noBalls: number;
+    byes: number;
+    legByes: number;
+  };
+  batters: Record<string, BatterStats>;
+  bowlers: Record<string, BowlerStats>;
+  battingOrder: string[];
+  fallOfWickets: Array<{
+    wicketNumber: number;
+    batter: string;
+    runs: number;
+    overs: string;
+    dismissalText: string;
+  }>;
+  striker: string;
+  nonStriker: string;
+  currentBowler: string;
+  overRuns: Record<number, number>;
+  completed: boolean;
+}
+
+export interface FullMatchState {
+  format: string;
+  oversPerInnings: number;
+  maxWickets: number;
+  status: "scheduled" | "live" | "innings_break" | "completed";
+  cycleNumber: number;
+  currentInnings: 1 | 2;
+  target: number | null;
+  resultText: string | null;
+  winningTeam: string | null;
+  innings: {
+    1: InningsState;
+    2: InningsState | null;
+  };
+}
+
+export interface MatchDetail extends MatchSummary {
+  state: FullMatchState;
+}
+
 export interface MatchSummary {
   id: string;
   title: string;

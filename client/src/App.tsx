@@ -17,6 +17,7 @@ import { NewsHub } from "./components/NewsHub";
 import { PlayersView } from "./components/PlayersView";
 import { PredictionsTab } from "./components/PredictionsTab";
 import { Scoreboard } from "./components/Scoreboard";
+import { ScorecardTab } from "./components/ScorecardTab";
 import { WicketAlertButton } from "./components/WicketAlertButton";
 import { useMatchSocket } from "./hooks/useMatchSocket";
 import type {
@@ -30,7 +31,7 @@ import type {
   User,
 } from "./types";
 
-type ActiveTab = "feed" | "predict" | "chat" | "ask";
+type ActiveTab = "feed" | "scorecard" | "predict" | "chat" | "ask";
 type AppView = "home" | "match" | "players";
 type ThemeMode = "dark" | "light";
 
@@ -551,7 +552,7 @@ export function App() {
               </div>
 
               <section className="card" aria-label="Match centre panels">
-                <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
+                <div className="tabs tabs-5" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
                   <button
                     type="button"
                     role="tab"
@@ -560,6 +561,15 @@ export function App() {
                     onClick={() => setTab("feed")}
                   >
                     Feed
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "scorecard"}
+                    className={`tab-btn ${tab === "scorecard" ? "active" : ""}`}
+                    onClick={() => setTab("scorecard")}
+                  >
+                    Card
                   </button>
                   <button
                     type="button"
@@ -592,6 +602,13 @@ export function App() {
 
                 <div role="tabpanel">
                   {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
+                  {tab === "scorecard" && (
+                    <ScorecardTab
+                      matchId={matchId}
+                      lastSeq={activeMatch?.lastSeq ?? 0}
+                      cycleNumber={scorecard?.cycleNumber ?? 1}
+                    />
+                  )}
                   {tab === "predict" && (
                     <PredictionsTab
                       matchId={matchId}
