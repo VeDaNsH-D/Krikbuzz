@@ -12,6 +12,7 @@ import { AuthModal } from "./components/AuthModal";
 import { BallFeed } from "./components/BallFeed";
 import { ChatTab } from "./components/ChatTab";
 import { HomeHero } from "./components/HomeHero";
+import { MatchMomentum } from "./components/MatchMomentum";
 import { MatchStrip } from "./components/MatchStrip";
 import { NewsHub } from "./components/NewsHub";
 import { PlayersView } from "./components/PlayersView";
@@ -533,12 +534,15 @@ export function App() {
                     </button>
                   </div>
                 ) : activeMatch && scorecard ? (
-                  <Scoreboard
-                    match={activeMatch}
-                    scorecard={scorecard}
-                    summaries={summaries}
-                    isOfflineCached={offlineCached}
-                  />
+                  <>
+                    <Scoreboard
+                      match={activeMatch}
+                      scorecard={scorecard}
+                      summaries={summaries}
+                      isOfflineCached={offlineCached}
+                    />
+                    <MatchMomentum match={activeMatch} scorecard={scorecard} />
+                  </>
                 ) : (
                   <div className="card empty-state">No live matches available yet.</div>
                 )}

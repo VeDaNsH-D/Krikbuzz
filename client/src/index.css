@@ -2868,6 +2868,76 @@ textarea {
   border: 1px solid var(--border);
 }
 
+/* Win Probability & Momentum Charts (Manhattan / Worm) */
+.momentum-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.mom-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.wp-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.wp-track {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+  gap: 2px;
+}
+
+.wp-fill {
+  height: 100%;
+  transition: width 0.5s ease;
+}
+
+.mom-legend {
+  display: flex;
+  gap: 0.9rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.mom-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mom-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.mom-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  color: var(--text);
+}
+
 /* Sachin Login Panel (unobstructed portrait + clean top badge) */
 .auth-art-sachin {
   object-position: center 12%;
