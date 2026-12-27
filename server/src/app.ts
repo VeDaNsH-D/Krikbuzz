@@ -5,6 +5,7 @@ import {
   type InningsSummaryStore,
   PostgresInningsSummaryStore,
 } from "./ai/summaryStore.js";
+import { requireAdmin, requireAuth } from "./auth/middleware.js";
 import type { GoogleTokenVerifier } from "./auth/google.js";
 import type { UserStore } from "./auth/types.js";
 import { PostgresUserStore } from "./auth/userStore.js";
@@ -17,7 +18,7 @@ import {
   PostgresPredictionStore,
   type PredictionStore,
 } from "./predictions/store.js";
-import { createAiRouter } from "./routes/ai.js";
+import { type AskCacheStats, createAiRouter } from "./routes/ai.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
@@ -76,6 +77,8 @@ export function createApp(deps: AppDeps = {}) {
 
   app.use(express.json({ limit: "1mb" }));
 
+  let latestAskCache: AskCacheStats = { size: 0, hits: 0, misses: 0 };
+
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
@@ -88,6 +91,22 @@ export function createApp(deps: AppDeps = {}) {
         wsConnections: 0,
       }
     );
+  });
+
+  app.get("/api/admin/metrics", requireAuth, requireAdmin, (_req, res) => {
+    const runtime = deps.getRuntimeStats?.() ?? {
+      instanceId: env.instanceId,
+      busKind: "memory",
+      wsConnections: 0,
+    };
+    const mem = process.memoryUsage();
+    res.json({
+      ...runtime,
+      uptimeSec: Math.round(process.uptime()),
+      memoryMb: Math.round(mem.rss / (1024 * 1024)),
+      askCache: latestAskCache,
+      aiProviders: llm.getTelemetry?.() ?? null,
+    });
   });
 
   app.use("/api", createPushRouter(pushService));
@@ -118,6 +137,9 @@ export function createApp(deps: AppDeps = {}) {
       matchStore,
       summaryStore,
       llm,
+      onCacheStats: (s) => {
+        latestAskCache = s;
+      },
     })
   );
 

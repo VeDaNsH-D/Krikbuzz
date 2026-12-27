@@ -3232,6 +3232,33 @@ textarea {
   background: #f5a623;
 }
 
+/* Admin Live Telemetry Strip */
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 0.45rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+.metric-chip {
+  padding: 0.42rem 0.55rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.metric-chip strong {
+  font-size: 0.84rem;
+  color: var(--accent);
+  margin-top: 0.1rem;
+}
+
 /* Sachin Login Panel (unobstructed portrait + clean top badge) */
 .auth-art-sachin {
   object-position: center 12%;

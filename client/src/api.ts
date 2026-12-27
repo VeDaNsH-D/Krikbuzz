@@ -219,13 +219,34 @@ export const api = {
   },
 
   askMatch(matchId: string, question: string) {
-    return apiRequest<{ answer: string; grounded: boolean; source: string }>(
+    return apiRequest<{ answer: string; grounded: boolean; source: string; cached?: boolean }>(
       `/api/matches/${encodeURIComponent(matchId)}/ask`,
       {
         method: "POST",
         body: JSON.stringify({ question }),
       }
     );
+  },
+
+  getAdminMetrics() {
+    return apiRequest<{
+      instanceId: string;
+      busKind: string;
+      wsConnections: number;
+      uptimeSec: number;
+      memoryMb: number;
+      askCache: { size: number; hits: number; misses: number };
+      aiProviders: Record<
+        "gemini" | "groq",
+        {
+          configured: boolean;
+          calls: number;
+          successes: number;
+          rateLimits: number;
+          cooldownRemainingSec: number;
+        }
+      > | null;
+    }>("/api/admin/metrics");
   },
 
   getSummaries(matchId: string) {

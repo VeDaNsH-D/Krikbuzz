@@ -73,6 +73,23 @@ describe("AI commentary, grounded Ask the Match, and innings summary", () => {
     expect(topRes.status).toBe(200);
     expect(topRes.body.answer).toContain("Rohit Sharma");
     expect(topRes.body.answer).toContain("10 runs");
+    expect(topRes.body.cached).toBe(false);
+
+    // Identical question at same seq hits cache immediately
+    const cachedRes = await request(app)
+      .post("/api/matches/demo/ask")
+      .send({ question: "Who is the top scorer?" });
+    expect(cachedRes.status).toBe(200);
+    expect(cachedRes.body.cached).toBe(true);
+
+    // New ball invalidates cache cleanly
+    await sim.stepMatch("demo", { event: { runsOffBat: 2 } });
+    const freshRes = await request(app)
+      .post("/api/matches/demo/ask")
+      .send({ question: "Who is the top scorer?" });
+    expect(freshRes.status).toBe(200);
+    expect(freshRes.body.cached).toBe(false);
+    expect(freshRes.body.answer).toContain("12 runs");
 
     const weatherRes = await request(app)
       .post("/api/matches/demo/ask")

@@ -10,6 +10,7 @@ interface AdminPanelProps {
 export function AdminPanel({ match, onMatchesChanged }: AdminPanelProps) {
   const [sim, setSim] = useState<SimulatorConfig | null>(null);
   const [meta, setMeta] = useState<MetaOptions | null>(null);
+  const [metrics, setMetrics] = useState<Awaited<ReturnType<typeof api.getAdminMetrics>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +23,15 @@ export function AdminPanel({ match, onMatchesChanged }: AdminPanelProps) {
     void api.getSimulator(match.id).then((r) => setSim(r.simulator)).catch(() => {});
     void api.getMetaOptions().then(setMeta).catch(() => {});
   }, [match.id]);
+
+  useEffect(() => {
+    const pull = () => {
+      void api.getAdminMetrics().then(setMetrics).catch(() => {});
+    };
+    pull();
+    const timer = window.setInterval(pull, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   async function runAction(body: Record<string, unknown>, label: string) {
     setBusy(true);
@@ -261,6 +271,46 @@ export function AdminPanel({ match, onMatchesChanged }: AdminPanelProps) {
                 Create
               </button>
             </div>
+          </div>
+        )}
+        {metrics && (
+          <div className="metrics-strip tabular" aria-label="Live server telemetry">
+            <div className="metric-chip">
+              <span>Bus</span>
+              <strong>{metrics.busKind.toUpperCase()}</strong>
+            </div>
+            <div className="metric-chip">
+              <span>WS Clients</span>
+              <strong>{metrics.wsConnections}</strong>
+            </div>
+            <div className="metric-chip">
+              <span>Ask Cache</span>
+              <strong>{metrics.askCache.hits} hits</strong>
+            </div>
+            <div className="metric-chip">
+              <span>RAM</span>
+              <strong>{metrics.memoryMb} MB</strong>
+            </div>
+            {metrics.aiProviders && (
+              <>
+                <div className="metric-chip">
+                  <span>Gemini</span>
+                  <strong>
+                    {metrics.aiProviders.gemini.cooldownRemainingSec > 0
+                      ? `CD ${metrics.aiProviders.gemini.cooldownRemainingSec}s`
+                      : `${metrics.aiProviders.gemini.successes}/${metrics.aiProviders.gemini.calls}`}
+                  </strong>
+                </div>
+                <div className="metric-chip">
+                  <span>Groq</span>
+                  <strong>
+                    {metrics.aiProviders.groq.cooldownRemainingSec > 0
+                      ? `CD ${metrics.aiProviders.groq.cooldownRemainingSec}s`
+                      : `${metrics.aiProviders.groq.successes}/${metrics.aiProviders.groq.calls}`}
+                  </strong>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

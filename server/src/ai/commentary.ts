@@ -41,11 +41,34 @@ export function buildFallbackCommentary(ball: BallRecord): string {
   return `${displayOver} ${bowler} to ${batter}, ${runsOffBat} run${runsOffBat > 1 ? "s" : ""}. Rotates the strike, ${score}.`;
 }
 
+const lastRoutineLlmCallByMatch = new Map<string, number>();
+const ROUTINE_LLM_INTERVAL_MS = 10_000;
+
+function isHighDramaBall(ball: BallRecord): boolean {
+  return (
+    ball.isWicket ||
+    ball.runsOffBat === 4 ||
+    ball.runsOffBat === 6 ||
+    ball.extraType === "noball" ||
+    (ball.isLegal && ball.ballInOver === 6)
+  );
+}
+
 export async function generateBallCommentary(
   ball: BallRecord,
   llm?: LlmClient
 ): Promise<{ commentary: string; source: "gemini" | "groq" | "fallback" }> {
-  if (llm && llm.isConfigured()) {
+  const highDrama = isHighDramaBall(ball);
+  const now = Date.now();
+  const lastRoutine = lastRoutineLlmCallByMatch.get(ball.matchId) ?? 0;
+  const shouldCallLlm =
+    Boolean(llm && llm.isConfigured()) &&
+    (highDrama || now - lastRoutine >= ROUTINE_LLM_INTERVAL_MS);
+
+  if (shouldCallLlm && llm) {
+    if (!highDrama) {
+      lastRoutineLlmCallByMatch.set(ball.matchId, now);
+    }
     const factPayload = {
       over: ball.displayOver,
       innings: ball.innings,

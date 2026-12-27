@@ -15,9 +15,18 @@ export interface LlmGenerateOptions {
   jsonMode?: boolean;
 }
 
+export interface ProviderTelemetry {
+  configured: boolean;
+  calls: number;
+  successes: number;
+  rateLimits: number;
+  cooldownRemainingSec: number;
+}
+
 export interface LlmClient {
   isConfigured(): boolean;
   generate(prompt: string, options?: LlmGenerateOptions): Promise<LlmResult | null>;
+  getTelemetry?(): Record<LlmProviderName, ProviderTelemetry>;
 }
 
 async function fetchWithTimeout(
@@ -43,6 +52,26 @@ export class MultiProviderLlmClient implements LlmClient {
     gemini: 0,
     groq: 0,
   };
+  private stats: Record<LlmProviderName, { calls: number; successes: number; rateLimits: number }> = {
+    gemini: { calls: 0, successes: 0, rateLimits: 0 },
+    groq: { calls: 0, successes: 0, rateLimits: 0 },
+  };
+
+  getTelemetry(): Record<LlmProviderName, ProviderTelemetry> {
+    const now = Date.now();
+    return {
+      gemini: {
+        configured: Boolean(this.geminiKey),
+        ...this.stats.gemini,
+        cooldownRemainingSec: Math.max(0, Math.ceil((this.cooldownUntil.gemini - now) / 1000)),
+      },
+      groq: {
+        configured: Boolean(this.groqKey),
+        ...this.stats.groq,
+        cooldownRemainingSec: Math.max(0, Math.ceil((this.cooldownUntil.groq - now) / 1000)),
+      },
+    };
+  }
 
   constructor(config?: {
     geminiApiKey?: string;
@@ -105,6 +134,7 @@ export class MultiProviderLlmClient implements LlmClient {
         body.systemInstruction = { parts: [{ text: options.system }] };
       }
 
+      this.stats.gemini.calls += 1;
       const res = await fetchWithTimeout(
         url,
         {
@@ -117,6 +147,7 @@ export class MultiProviderLlmClient implements LlmClient {
 
       if (!res.ok) {
         if (res.status === 429) {
+          this.stats.gemini.rateLimits += 1;
           this.cooldownUntil.gemini = Date.now() + 60_000;
           console.warn("[ai:gemini] HTTP 429 — cooling down 60s, routing to Groq");
         } else {
@@ -130,6 +161,7 @@ export class MultiProviderLlmClient implements LlmClient {
       };
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (!text) return null;
+      this.stats.gemini.successes += 1;
       return { text, provider: "gemini" };
     } catch (err) {
       console.warn(
@@ -164,6 +196,7 @@ export class MultiProviderLlmClient implements LlmClient {
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {}),
       };
 
+      this.stats.groq.calls += 1;
       const res = await fetchWithTimeout(
         "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -179,6 +212,7 @@ export class MultiProviderLlmClient implements LlmClient {
 
       if (!res.ok) {
         if (res.status === 429) {
+          this.stats.groq.rateLimits += 1;
           this.cooldownUntil.groq = Date.now() + 60_000;
           console.warn("[ai:groq] HTTP 429 — cooling down 60s");
         } else {
@@ -192,6 +226,7 @@ export class MultiProviderLlmClient implements LlmClient {
       };
       const text = data.choices?.[0]?.message?.content?.trim();
       if (!text) return null;
+      this.stats.groq.successes += 1;
       return { text, provider: "groq" };
     } catch (err) {
       console.warn(
