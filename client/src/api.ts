@@ -6,6 +6,7 @@ import type {
   MatchSummary,
   MetaOptions,
   NewsHubPayload,
+  PlayerProfile,
   PredictionRecord,
   RunsBucket,
   SimulatorConfig,
@@ -235,6 +236,19 @@ export const api = {
     return apiRequest<NewsHubPayload>("/api/news/refresh", {
       method: "POST",
     });
+  },
+
+  listPlayers(params?: { team?: string; role?: string; q?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.team && params.team !== "ALL") qs.set("team", params.team);
+    if (params?.role && params.role !== "all") qs.set("role", params.role);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<{ players: PlayerProfile[] }>(`/api/players${suffix}`);
+  },
+
+  getPlayer(slug: string) {
+    return apiRequest<{ player: PlayerProfile }>(`/api/players/${encodeURIComponent(slug)}`);
   },
 };
 

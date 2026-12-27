@@ -22,6 +22,7 @@ import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
 import { createNewsRouter } from "./routes/news.js";
+import { createPlayersRouter } from "./routes/players.js";
 import { createPredictionsRouter } from "./routes/predictions.js";
 import { createPushRouter } from "./routes/push.js";
 import { BallSimulatorService } from "./simulator/service.js";
@@ -90,6 +91,7 @@ export function createApp(deps: AppDeps = {}) {
 
   app.use("/api", createPushRouter(pushService));
   app.use("/api/news", createNewsRouter(newsService));
+  app.use("/api/players", createPlayersRouter());
   app.use(
     "/api/auth",
     createAuthRouter(userStore, {

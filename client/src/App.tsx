@@ -14,6 +14,7 @@ import { ChatTab } from "./components/ChatTab";
 import { HomeHero } from "./components/HomeHero";
 import { MatchStrip } from "./components/MatchStrip";
 import { NewsHub } from "./components/NewsHub";
+import { PlayersView } from "./components/PlayersView";
 import { PredictionsTab } from "./components/PredictionsTab";
 import { Scoreboard } from "./components/Scoreboard";
 import { WicketAlertButton } from "./components/WicketAlertButton";
@@ -30,7 +31,7 @@ import type {
 } from "./types";
 
 type ActiveTab = "feed" | "predict" | "chat" | "ask";
-type AppView = "home" | "match";
+type AppView = "home" | "match" | "players";
 
 export function App() {
   const [view, setView] = useState<AppView>("home");
@@ -357,6 +358,16 @@ export function App() {
               </button>
               <button
                 type="button"
+                className={`top-nav-link ${view === "players" ? "active" : ""}`}
+                onClick={() => {
+                  setView("players");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                Players
+              </button>
+              <button
+                type="button"
                 className="top-nav-link"
                 onClick={() => jumpToSection("live-centre", "predict")}
               >
@@ -436,6 +447,10 @@ export function App() {
             <NewsHub />
           </main>
         </>
+      ) : view === "players" ? (
+        <main className="page-container">
+          <PlayersView />
+        </main>
       ) : (
         <>
           <MatchStrip

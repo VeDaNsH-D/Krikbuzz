@@ -170,3 +170,40 @@ export interface NewsHubPayload {
   updatedAt: string;
   aiSource: "gemini" | "groq" | "fallback";
 }
+
+export type PlayerFormat = "ODI" | "T20I" | "Test";
+
+export interface FormatStatLine {
+  matches: number;
+  runs: number;
+  average: number;
+  strikeRate: number;
+  hundreds: number;
+  fifties: number;
+  highestScore: string;
+  wickets: number;
+  economy: number;
+  bowlingAverage: number;
+  fiveWickets: number;
+  fourWickets: number;
+  bestBowling: string;
+}
+
+export interface PlayerProfile {
+  slug: string;
+  name: string;
+  teamShort: "IND" | "AUS" | "ENG" | "SA" | "MI" | "CSK";
+  nationality: string;
+  dob: string;
+  role: "Batter" | "Bowler" | "All-rounder" | "WK-Batter";
+  battingStyle: string;
+  bowlingStyle: string;
+  jerseyNumber: number;
+  tags: string[];
+  franchise: string;
+  primaryMode: "batting" | "bowling";
+  stats: Record<PlayerFormat, FormatStatLine>;
+  allFormats: FormatStatLine;
+  recentForm: Array<{ label: string; value: number }>;
+  photoUrl?: string | null;
+}
