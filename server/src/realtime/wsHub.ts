@@ -49,6 +49,12 @@ export type RealtimeMessage =
       ts: number;
     }
   | {
+      type: "reaction";
+      matchId: string;
+      emoji: string;
+      ts: number;
+    }
+  | {
       type: "connected";
       matchId: string;
       since: number;
@@ -373,6 +379,15 @@ export class MatchWebSocketHub {
       cycleNumber: match.cycleNumber,
       scorecard: buildScoreSnapshot(match.state),
       lastSeq: match.lastSeq,
+      ts: Date.now(),
+    });
+  }
+
+  async publishReaction(matchId: string, emoji: string): Promise<void> {
+    await this.publish(matchId, {
+      type: "reaction",
+      matchId,
+      emoji,
       ts: Date.now(),
     });
   }

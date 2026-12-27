@@ -145,4 +145,28 @@ describe("fan chat, rate limiting, and moderation", () => {
     expect(history.status).toBe(200);
     expect(history.body.messages).toHaveLength(3);
   });
+
+  it("broadcasts valid crowd reactions and rejects invalid emojis", async () => {
+    const matchStore = new InMemoryMatchStore();
+    const chatStore = new InMemoryChatStore();
+    const sim = new BallSimulatorService(matchStore);
+    await sim.ensureDemoMatch("BLITZ_2");
+
+    const received: string[] = [];
+    const app = createApp({
+      matchStore,
+      chatStore,
+      simulator: sim,
+      onReaction: (_matchId, emoji) => {
+        received.push(emoji);
+      },
+    });
+
+    const ok = await request(app).post("/api/matches/demo/reactions").send({ emoji: "🔥" });
+    expect(ok.status).toBe(201);
+    expect(received).toEqual(["🔥"]);
+
+    const bad = await request(app).post("/api/matches/demo/reactions").send({ emoji: "DROP TABLE" });
+    expect(bad.status).toBe(400);
+  });
 });

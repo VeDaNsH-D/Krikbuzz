@@ -15,15 +15,48 @@ const chatBodySchema = z.object({
     .max(400, "Message must be 400 characters or fewer"),
 });
 
+const ALLOWED_REACTIONS = ["🔥", "👏", "🏏", "🎉", "😱", "💔"] as const;
+
+const reactionSchema = z.object({
+  emoji: z.enum(ALLOWED_REACTIONS),
+});
+
 export function createChatRouter(options: {
   matchStore: MatchStore;
   chatStore: ChatStore;
   llm?: LlmClient;
   rateLimiter?: SlidingWindowRateLimiter;
   onMessageCreated?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
+  onReaction?: (matchId: string, emoji: string) => void | Promise<void>;
 }): Router {
   const router = Router({ mergeParams: true });
   const limiter = options.rateLimiter ?? new SlidingWindowRateLimiter(5, 10_000);
+  const reactionLimiter = new SlidingWindowRateLimiter(8, 5_000);
+
+  router.post("/reactions", async (req, res, next) => {
+    try {
+      const matchId = String((req.params as Record<string, string>).id);
+      const parsed = reactionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Unsupported reaction emoji" });
+        return;
+      }
+
+      const key = `${matchId}:${req.ip ?? "anon"}`;
+      const rate = reactionLimiter.check(key);
+      if (!rate.allowed) {
+        res.status(429).json({ error: "Too many reactions — take a breath!" });
+        return;
+      }
+
+      if (options.onReaction) {
+        await options.onReaction(matchId, parsed.data.emoji);
+      }
+      res.status(201).json({ ok: true, emoji: parsed.data.emoji });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get("/chat", async (req, res, next) => {
     try {

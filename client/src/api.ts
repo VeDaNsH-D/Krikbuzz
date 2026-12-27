@@ -208,6 +208,16 @@ export const api = {
     );
   },
 
+  sendReaction(matchId: string, emoji: string) {
+    return apiRequest<{ ok: boolean; emoji: string }>(
+      `/api/matches/${encodeURIComponent(matchId)}/reactions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ emoji }),
+      }
+    );
+  },
+
   askMatch(matchId: string, question: string) {
     return apiRequest<{ answer: string; grounded: boolean; source: string }>(
       `/api/matches/${encodeURIComponent(matchId)}/ask`,

@@ -41,6 +41,9 @@ async function bootstrap() {
     onChatMessage: async (matchId, message) => {
       await wsHub.publishChat(matchId, message);
     },
+    onReaction: async (matchId, emoji) => {
+      await wsHub.publishReaction(matchId, emoji);
+    },
     getRuntimeStats: () => ({
       instanceId: env.instanceId,
       busKind: wsHub.getBusKind(),

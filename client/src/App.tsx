@@ -16,6 +16,7 @@ import {
   type CelebrationEvent,
 } from "./components/CelebrationBanner";
 import { ChatTab } from "./components/ChatTab";
+import { CrowdReactions, type FloatingEmoji } from "./components/CrowdReactions";
 import { HomeHero } from "./components/HomeHero";
 import { MatchMomentum } from "./components/MatchMomentum";
 import { MatchStrip } from "./components/MatchStrip";
@@ -77,6 +78,8 @@ export function App() {
   const [wicketAlerts, setWicketAlerts] = useState(false);
   const [radioEnabled, setRadioEnabled] = useState(false);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const [reactionCounts, setReactionCounts] = useState<Record<string, number>>({});
+  const [reactionBursts, setReactionBursts] = useState<FloatingEmoji[]>([]);
 
   const activeMatch = matches.find((m) => m.id === matchId) ?? null;
 
@@ -338,6 +341,15 @@ export function App() {
         )
       );
     },
+    onReaction: (emoji) => {
+      setReactionCounts((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
+      const id = Date.now() + Math.random();
+      const leftOffset = Math.floor(Math.random() * 54);
+      setReactionBursts((prev) => [...prev.slice(-18), { id, emoji, leftOffset }]);
+      window.setTimeout(() => {
+        setReactionBursts((prev) => prev.filter((b) => b.id !== id));
+      }, 2200);
+    },
   });
 
   function handleLogout() {
@@ -581,6 +593,11 @@ export function App() {
                       scorecard={scorecard}
                       summaries={summaries}
                       isOfflineCached={offlineCached}
+                    />
+                    <CrowdReactions
+                      matchId={matchId}
+                      counts={reactionCounts}
+                      bursts={reactionBursts}
                     />
                     <MatchMomentum match={activeMatch} scorecard={scorecard} />
                   </>

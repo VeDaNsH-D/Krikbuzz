@@ -17,6 +17,7 @@ interface Handlers {
   onLeaderboard: (entries: LeaderboardEntry[]) => void;
   onInningsSummary: (summary: InningsSummary) => void;
   onMatchReset: (cycleNumber: number, scorecard: ScoreSnapshot, lastSeq: number) => void;
+  onReaction?: (emoji: string) => void;
 }
 
 export function useMatchSocket(
@@ -102,6 +103,9 @@ export function useMatchSocket(
                 msg.scorecard as ScoreSnapshot,
                 Number(msg.lastSeq ?? lastSeqRef.current)
               );
+              break;
+            case "reaction":
+              handlersRef.current.onReaction?.(String(msg.emoji ?? "🔥"));
               break;
           }
         } catch {

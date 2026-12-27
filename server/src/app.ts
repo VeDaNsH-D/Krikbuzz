@@ -38,6 +38,7 @@ export interface AppDeps {
   llm?: LlmClient;
   simulator?: BallSimulatorService;
   onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
+  onReaction?: (matchId: string, emoji: string) => void | Promise<void>;
   getRuntimeStats?: () => { instanceId: string; busKind: string; wsConnections: number };
   googleClientId?: string;
   verifyGoogle?: GoogleTokenVerifier;
@@ -108,6 +109,7 @@ export function createApp(deps: AppDeps = {}) {
       chatStore,
       llm,
       onMessageCreated: deps.onChatMessage,
+      onReaction: deps.onReaction,
     })
   );
   app.use(
