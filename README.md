@@ -8,7 +8,8 @@ Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)
 
 ## Highlights
 
-- **Realtime Scoreboard & Replay:** WebSocket hub at `/ws?matchId=<id>&since=<seq>` fans out every delivery in under a second. Reconnecting clients send their last `seq` and receive every missed ball in strict ascending order—zero gaps, zero duplicates—before resuming live updates.
+- **Realtime Scoreboard, Scorecard & Momentum:** WebSocket hub at `/ws?matchId=<id>&since=<seq>` fans out every delivery in under a second with zero-gap, zero-duplicate ordered replay. Includes a full interactive **Scorecard (`Card`)** tab (batting, bowling, extras, fall of wickets), live **Win Probability** bar, and toggleable **Manhattan / Worm** momentum charts.
+- **Broadcast Feel & Crowd Atmosphere:** Animated `SIX!`, `FOUR!`, and `WICKET!` celebration flash banners with optional mobile haptics, live **Crowd Reactions** (`🔥 👏 🏏 🎉 😱 💔`) bursting over WebSocket/Redis, and a toggleable **Audio Radio** mode (`SpeechSynthesis`) reading incoming commentary aloud.
 - **Accurate Cricket Scoring Engine:** Tracks runs, wickets, **legal balls only** for overs, extras (`wide`, `noball`, `bye`, `legbye`), strike rotation, run rate, required run rate, and fall of wickets.
 - **Multi-Format Ball Simulator:** Drives an always-live looping `demo` match (≤ 3s/ball) whose `seq` stays monotonically increasing across match cycles. Supports `SUPER_OVER`, `BLITZ_2`, `MINI_5`, `T10`, `T20`, and `ODI`, four pitch modes (`balanced`, `batting_paradise`, `bowling_minefield`, `thriller`), and scripted admin deliveries (`4`, `6`, `W`, `Wd`).
 - **Over Predictions & Live Leaderboard:** Fans predict the runs bucket (`0-5`, `6-10`, `11+`) before an over starts. Predictions lock on the very first ball (including wides/no-balls), enforce one entry per user per over in PostgreSQL, score automatically (`10` exact, `3` adjacent), and broadcast leaderboard updates live.
@@ -22,7 +23,7 @@ Built with **React (Vite + TypeScript)**, **Node.js (Express + `ws`, TypeScript)
 - **Editorial & Player Discovery:**
   - *Home Showcase:* Auto-scrolling real stadium photography across live matches alongside a horizontal live match strip with official team flags.
   - *AI-Curated News & Videos:* Pulls real cricket stories/images from ESPNcricinfo and BBC Sport RSS plus official videos from YouTube Atom feeds, linking directly to the original sources and refreshing every 15 minutes.
-  - *International Players Hub:* Full squads (81 players across `IND`, `AUS`, `ENG`, `SA`, `NZ`, `PAK`, `SL`) with career format splits, SVG format breakdown & recent-form charts, and cached Wikimedia portraits.
+  - *International Players Hub:* Full squads (81 players across `IND`, `AUS`, `ENG`, `SA`, `NZ`, `PAK`, `SL`) with career format splits, SVG format breakdown & recent-form charts, cached Wikimedia portraits, and a **Head-to-Head Player Comparison** duel view.
 - **Progressive Web App & UX:** Toggleable Light/Dark mode, responsive mobile-first design, offline scorecard caching, Web Push wicket notifications (VAPID), keyboard navigation, and ARIA live regions.
 
 ---
@@ -102,6 +103,7 @@ Check `GET /api/health/runtime` on either port to confirm `busKind: "redis"` and
 | --- | --- | --- |
 | `GET /api/health` | Public | Health check (`{ "status": "ok" }`) |
 | `GET /api/health/runtime` | Public | Instance ID, pub/sub bus mode, and active WS connection count |
+| `GET /api/admin/metrics` | Admin | Live RAM, uptime, Ask cache hits, WS count, Gemini/Groq health & cooldowns |
 | `POST /api/auth/signup` | Public | `{email, password, name}` → `{token, user}` (assigns `fan` role) |
 | `POST /api/auth/login` | Public | `{email, password}` → `{token, user}` |
 | `POST /api/auth/google` | Public | `{credential}` → verifies Google ID token and returns `{token, user}` |
@@ -116,7 +118,8 @@ Check `GET /api/health/runtime` on either port to confirm `busKind: "redis"` and
 | `GET /api/matches/:id/leaderboard` | Public | Ranked fan scores (`10` exact, `3` adjacent) |
 | `GET /api/matches/:id/chat` | Public | Recent match chat history |
 | `POST /api/matches/:id/chat` | Bearer | `{text}` — rate limited (`5 / 10s` → `429`), moderated (`422`) |
-| `POST /api/matches/:id/ask` | Public | `{question}` → `{ "answer": "..." }` grounded strictly in stored stats |
+| `POST /api/matches/:id/reactions` | Public | `{emoji}` — rate limited (`8 / 5s` → `429`), broadcasts live emoji burst |
+| `POST /api/matches/:id/ask` | Public | `{question}` → `{ "answer": "...", "cached": bool }` grounded strictly in stored stats |
 | `GET /api/matches/:id/summaries` | Public | Generated AI innings summaries (3 highlights each) |
 | `POST /api/matches/:id/simulate` | Admin | Controls delivery, over, pitch mode, auto-loop, and format reset |
 | `GET /api/news` | Public | Cached AI-curated trending news brief, stories, and YouTube videos |
@@ -177,7 +180,10 @@ npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --w
 | AI innings summaries | Complete | 3 grounded highlights generated automatically at innings end |
 | Offline PWA scorecard | Complete | Manifest, Service Worker (network-first HTML/API), cached score fallback |
 | Web Push wicket notifications | Complete | VAPID subscription API + browser alerts fallback |
-| Home hero, news/videos & players hub | Complete | Real stadium photos, RSS/YouTube AI digest, 81 international players |
+| Home hero, news/videos & players hub | Complete | Real stadium photos, RSS/YouTube AI digest, 81 international players + H2H compare |
+| Full scorecard & win probability charts | Complete | Batting/bowling/FOW tab + live Win Probability & Manhattan/Worm SVG charts |
+| Crowd reactions, celebrations & radio | Complete | Live WS emoji bursts, `4`/`6`/`W` flash overlays, haptics, `SpeechSynthesis` radio |
+| Ask caching & admin telemetry | Complete | `(matchId, lastSeq, question)` cache, smart commentary budget, `/api/admin/metrics` |
 | Light / Dark mode toggle | Complete | Persisted in `localStorage` across every view |
 
 ---
@@ -188,9 +194,9 @@ npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --w
 - **Primary provider:** Google Gemini (`gemini-3.1-flash-lite`) — chosen after live latency benchmarking (`~464ms` per commentary call).
 - **Fallback provider:** Groq (`qwen/qwen3.8-27b`) — automatic failover with a 60-second per-provider cooldown on HTTP `429`.
 - **Where AI is called:**
-  - *Ball commentary:* 1 async call per delivery from structured ball JSON only.
+  - *Ball commentary:* High-drama balls (`4`, `6`, `W`, `Nb`, end-of-over) always call the LLM; routine balls are paced at max 1 call / 10s with varied grounded fallbacks to stay well within free-tier RPM limits.
   - *Chat moderation:* 1 call per clean chat message after fast local profanity/threat rules pass.
-  - *Ask the match:* 1 call per in-scope question using computed `MATCH_FACTS` JSON, checked by a post-generation number-verification guardrail.
+  - *Ask the match:* Cached per `(matchId, lastSeq, normalizedQuestion)` (200 entries) so repeat queries cost 0 calls until the next ball; uncached in-scope questions use computed `MATCH_FACTS` JSON + post-generation number-verification guardrail.
   - *Innings summary:* 1 call per completed innings returning 3 grounded highlights.
   - *Trending news brief:* 1 cached call every 15 minutes selecting the featured story and summarizing fetched ESPNcricinfo/BBC headlines.
 - **Zero-quota resilience:** Unit and contract tests use offline mock LLM clients; deterministic fallbacks keep every endpoint functional when keys are unset or rate-limited.

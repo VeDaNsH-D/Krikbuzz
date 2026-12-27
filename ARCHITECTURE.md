@@ -188,7 +188,7 @@ Registering and buffering **before** the DB query eliminates the classic race co
 2. **Authoritative Fact Extraction (`Ask the Match`):** `buildGroundedFacts()` computes exact totals, run rates, top scorer, top wicket-taker, extras, and fall of wickets from stored state/balls.
 3. **Out-of-Scope Refusal Gate:** Questions about weather, career stats, historical records, ticket prices, ball speed, or future winners are refused immediately without calling an LLM.
 4. **Post-Generation Number Verification:** `verifyNumbersGrounded()` parses every number in the LLM output and rejects the reply if any figure does not exist in `MATCH_FACTS`, falling back to a deterministic fact-computed response.
-5. **Multi-Provider Resilience:** Calls Gemini (`gemini-3.1-flash-lite`) first, applies a 60-second cooldown on HTTP `429`, fails over automatically to Groq (`qwen/qwen3.8-27b`), and falls back cleanly to deterministic grounded templates if both providers are unavailable.
+5. **Multi-Provider Resilience & Budget Control:** Calls Gemini (`gemini-3.1-flash-lite`) first, applies a 60-second cooldown on HTTP `429`, fails over automatically to Groq (`qwen/qwen3.8-27b`), caches `"Ask the match"` responses by `(matchId, lastSeq, normalizedQuestion)`, paces routine commentary calls (always calling LLM for `4`, `6`, `W`, `Nb`, and end-of-over), and exposes live provider telemetry on `GET /api/admin/metrics`.
 
 ---
 
