@@ -11,6 +11,8 @@ import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
 import { BallFeed } from "./components/BallFeed";
 import { ChatTab } from "./components/ChatTab";
+import { MatchStrip } from "./components/MatchStrip";
+import { NewsHub } from "./components/NewsHub";
 import { PredictionsTab } from "./components/PredictionsTab";
 import { Scoreboard } from "./components/Scoreboard";
 import { WicketAlertButton } from "./components/WicketAlertButton";
@@ -275,168 +277,214 @@ export function App() {
     setMyPredictions([]);
   }
 
+  function jumpToSection(sectionId: string, nextTab?: ActiveTab) {
+    if (nextTab) setTab(nextTab);
+    const el = document.getElementById(sectionId);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            K
-          </span>
-          <span>Krikbuzz Live</span>
-        </div>
+        <div className="topbar-inner">
+          <div className="row" style={{ gap: "1.1rem", flexWrap: "nowrap" }}>
+            <div className="brand">
+              <span className="brand-mark" aria-hidden="true">
+                K
+              </span>
+              <span>krikbuzz</span>
+            </div>
 
-        <div className="topbar-actions">
-          <WicketAlertButton
-            matchId={matchId}
-            enabled={wicketAlerts}
-            onToggleLocal={setWicketAlerts}
-          />
-          <span
-            className={`conn-pill ${
-              wsStatus === "live"
-                ? "live"
-                : wsStatus === "offline"
-                  ? "offline"
-                  : "reconnecting"
-            }`}
-            aria-label={`Connection status: ${wsStatus}`}
-          >
-            <span className="conn-dot" aria-hidden="true" />
-            {wsStatus}
-          </span>
+            <nav className="top-nav" aria-label="Primary navigation">
+              <button
+                type="button"
+                className="top-nav-link"
+                onClick={() => jumpToSection("live-centre", "feed")}
+              >
+                Live Scores
+              </button>
+              <button
+                type="button"
+                className="top-nav-link"
+                onClick={() => jumpToSection("news-hub")}
+              >
+                News
+              </button>
+              <button
+                type="button"
+                className="top-nav-link"
+                onClick={() => jumpToSection("videos-hub")}
+              >
+                Videos
+              </button>
+              <button
+                type="button"
+                className="top-nav-link"
+                onClick={() => jumpToSection("live-centre", "predict")}
+              >
+                Predict
+              </button>
+              <button
+                type="button"
+                className="top-nav-link"
+                onClick={() => jumpToSection("live-centre", "ask")}
+              >
+                Ask AI
+              </button>
+            </nav>
+          </div>
 
-          {user ? (
-            <button type="button" className="btn btn-sm" onClick={handleLogout}>
-              {user.name.split(" ")[0]}
-              {user.role === "admin" && (
-                <span className="badge badge-admin" style={{ marginLeft: 4 }}>
-                  Admin
-                </span>
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => setShowAuth(true)}
+          <div className="topbar-actions">
+            <WicketAlertButton
+              matchId={matchId}
+              enabled={wicketAlerts}
+              onToggleLocal={setWicketAlerts}
+            />
+            <span
+              className={`conn-pill ${
+                wsStatus === "live"
+                  ? "live"
+                  : wsStatus === "offline"
+                    ? "offline"
+                    : "reconnecting"
+              }`}
+              aria-label={`Connection status: ${wsStatus}`}
             >
-              Log in
-            </button>
-          )}
+              <span className="conn-dot" aria-hidden="true" />
+              {wsStatus}
+            </span>
+
+            {user ? (
+              <button type="button" className="btn btn-sm" onClick={handleLogout}>
+                {user.name.split(" ")[0]}
+                {user.role === "admin" && (
+                  <span className="badge badge-admin" style={{ marginLeft: 4 }}>
+                    Admin
+                  </span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setShowAuth(true)}
+              >
+                Log in
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="layout">
-        <div className="stack">
-          {matches.length > 1 && (
-            <nav className="match-pills" aria-label="Available matches">
-              {matches.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`match-pill ${m.id === matchId ? "active" : ""}`}
-                  onClick={() => setMatchId(m.id)}
-                >
-                  {m.teamAShort} vs {m.teamBShort} · {m.format.replace("_", " ")}
-                </button>
-              ))}
-            </nav>
-          )}
+      <MatchStrip
+        matches={matches}
+        selectedId={matchId}
+        onSelect={(id) => {
+          setMatchId(id);
+          jumpToSection("live-centre");
+        }}
+      />
 
-          {loadingMatches ? (
-            <div className="card empty-state">Loading live matches...</div>
-          ) : loadError && !activeMatch ? (
-            <div className="card">
-              <div className="alert alert-error" role="alert">
-                {loadError}
+      <main className="page-container">
+        <div id="live-centre" className="layout">
+          <div className="stack">
+            {loadingMatches ? (
+              <div className="card empty-state">Loading live matches...</div>
+            ) : loadError && !activeMatch ? (
+              <div className="card">
+                <div className="alert alert-error" role="alert">
+                  {loadError}
+                </div>
+                <button type="button" className="btn btn-primary" onClick={() => fetchMatches()}>
+                  Retry
+                </button>
               </div>
-              <button type="button" className="btn btn-primary" onClick={() => fetchMatches()}>
-                Retry
+            ) : activeMatch && scorecard ? (
+              <Scoreboard
+                match={activeMatch}
+                scorecard={scorecard}
+                summaries={summaries}
+                isOfflineCached={offlineCached}
+              />
+            ) : (
+              <div className="card empty-state">No live matches available yet.</div>
+            )}
+
+            {user?.role === "admin" && activeMatch && (
+              <AdminPanel
+                match={activeMatch}
+                onMatchesChanged={(selectId) => void fetchMatches(selectId)}
+              />
+            )}
+          </div>
+
+          <section className="card" aria-label="Match centre panels">
+            <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "feed"}
+                className={`tab-btn ${tab === "feed" ? "active" : ""}`}
+                onClick={() => setTab("feed")}
+              >
+                Feed
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "predict"}
+                className={`tab-btn ${tab === "predict" ? "active" : ""}`}
+                onClick={() => setTab("predict")}
+              >
+                Predict
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "chat"}
+                className={`tab-btn ${tab === "chat" ? "active" : ""}`}
+                onClick={() => setTab("chat")}
+              >
+                Chat
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "ask"}
+                className={`tab-btn ${tab === "ask" ? "active" : ""}`}
+                onClick={() => setTab("ask")}
+              >
+                Ask AI
               </button>
             </div>
-          ) : activeMatch && scorecard ? (
-            <Scoreboard
-              match={activeMatch}
-              scorecard={scorecard}
-              summaries={summaries}
-              isOfflineCached={offlineCached}
-            />
-          ) : (
-            <div className="card empty-state">No live matches available yet.</div>
-          )}
 
-          {user?.role === "admin" && activeMatch && (
-            <AdminPanel
-              match={activeMatch}
-              onMatchesChanged={(selectId) => void fetchMatches(selectId)}
-            />
-          )}
+            <div role="tabpanel">
+              {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
+              {tab === "predict" && (
+                <PredictionsTab
+                  matchId={matchId}
+                  user={user}
+                  nextOpenOver={nextOpenOver}
+                  myPredictions={myPredictions}
+                  leaderboard={leaderboard}
+                  onPredicted={() => void fetchPredictions()}
+                  onRequireLogin={() => setShowAuth(true)}
+                />
+              )}
+              {tab === "chat" && (
+                <ChatTab
+                  matchId={matchId}
+                  user={user}
+                  messages={chatMessages}
+                  onRequireLogin={() => setShowAuth(true)}
+                />
+              )}
+              {tab === "ask" && <AskTab matchId={matchId} />}
+            </div>
+          </section>
         </div>
 
-        <section className="card" aria-label="Match centre panels">
-          <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "feed"}
-              className={`tab-btn ${tab === "feed" ? "active" : ""}`}
-              onClick={() => setTab("feed")}
-            >
-              Feed
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "predict"}
-              className={`tab-btn ${tab === "predict" ? "active" : ""}`}
-              onClick={() => setTab("predict")}
-            >
-              Predict
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "chat"}
-              className={`tab-btn ${tab === "chat" ? "active" : ""}`}
-              onClick={() => setTab("chat")}
-            >
-              Chat
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "ask"}
-              className={`tab-btn ${tab === "ask" ? "active" : ""}`}
-              onClick={() => setTab("ask")}
-            >
-              Ask AI
-            </button>
-          </div>
-
-          <div role="tabpanel">
-            {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
-            {tab === "predict" && (
-              <PredictionsTab
-                matchId={matchId}
-                user={user}
-                nextOpenOver={nextOpenOver}
-                myPredictions={myPredictions}
-                leaderboard={leaderboard}
-                onPredicted={() => void fetchPredictions()}
-                onRequireLogin={() => setShowAuth(true)}
-              />
-            )}
-            {tab === "chat" && (
-              <ChatTab
-                matchId={matchId}
-                user={user}
-                messages={chatMessages}
-                onRequireLogin={() => setShowAuth(true)}
-              />
-            )}
-            {tab === "ask" && <AskTab matchId={matchId} />}
-          </div>
-        </section>
+        <NewsHub />
       </main>
 
       {showAuth && (

@@ -140,3 +140,33 @@ export interface MetaOptions {
   venues: string[];
   modes: Array<{ id: SimulatorConfig["mode"]; label: string; description: string }>;
 }
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  url: string;
+  description: string;
+  imageUrl: string | null;
+  source: string;
+  publishedAt: string;
+  tag?: string;
+}
+
+export interface CricketVideo {
+  id: string;
+  videoId: string;
+  title: string;
+  url: string;
+  thumbnailUrl: string;
+  channel: string;
+  publishedAt: string;
+}
+
+export interface NewsHubPayload {
+  digest: string;
+  featured: NewsArticle | null;
+  latest: NewsArticle[];
+  videos: CricketVideo[];
+  updatedAt: string;
+  aiSource: "gemini" | "groq" | "fallback";
+}

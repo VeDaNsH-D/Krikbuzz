@@ -10,6 +10,7 @@ import { PostgresMatchStore } from "./cricket/matchStore.js";
 import { runMigrations } from "./db/migrate.js";
 import { closePool } from "./db/pool.js";
 import { seedDatabase } from "./db/seed.js";
+import { CricketNewsService } from "./news/service.js";
 import { PostgresPushStore, WicketPushService } from "./notifications/pushService.js";
 import { PostgresPredictionStore } from "./predictions/store.js";
 import { createEventBus } from "./realtime/redisBus.js";
@@ -23,6 +24,7 @@ async function bootstrap() {
   const summaryStore = new PostgresInningsSummaryStore();
   const pushService = new WicketPushService(new PostgresPushStore());
   const llm = new MultiProviderLlmClient();
+  const newsService = new CricketNewsService(llm);
   const simulator = new BallSimulatorService(matchStore);
   const eventBus = await createEventBus(env.redisUrl);
 
@@ -33,6 +35,7 @@ async function bootstrap() {
     chatStore,
     summaryStore,
     pushService,
+    newsService,
     llm,
     simulator,
     onChatMessage: async (matchId, message) => {
@@ -164,6 +167,8 @@ async function bootstrap() {
     );
   }
 
+  newsService.startAutoRefresh();
+
   server.listen(env.port, () => {
     console.log(
       `[${env.instanceId}] Krikbuzz server listening on http://localhost:${env.port} (ws://localhost:${env.port}/ws)`
@@ -173,6 +178,7 @@ async function bootstrap() {
   function shutdown(signal: string) {
     console.log(`[${env.instanceId}] Received ${signal}, shutting down...`);
     simulator.stopAll();
+    newsService.stopAutoRefresh();
     void wsHub
       .close()
       .then(() => new Promise<void>((resolve) => server.close(() => resolve())))

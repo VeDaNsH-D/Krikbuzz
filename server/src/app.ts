@@ -11,6 +11,7 @@ import { PostgresUserStore } from "./auth/userStore.js";
 import { type ChatMessageRecord, type ChatStore, PostgresChatStore } from "./chat/store.js";
 import { env } from "./config/env.js";
 import { type MatchStore, PostgresMatchStore } from "./cricket/matchStore.js";
+import { CricketNewsService } from "./news/service.js";
 import { PostgresPushStore, WicketPushService } from "./notifications/pushService.js";
 import {
   PostgresPredictionStore,
@@ -20,6 +21,7 @@ import { createAiRouter } from "./routes/ai.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { createChatRouter } from "./routes/chat.js";
 import { createMatchesRouter } from "./routes/matches.js";
+import { createNewsRouter } from "./routes/news.js";
 import { createPredictionsRouter } from "./routes/predictions.js";
 import { createPushRouter } from "./routes/push.js";
 import { BallSimulatorService } from "./simulator/service.js";
@@ -31,6 +33,7 @@ export interface AppDeps {
   chatStore?: ChatStore;
   summaryStore?: InningsSummaryStore;
   pushService?: WicketPushService;
+  newsService?: CricketNewsService;
   llm?: LlmClient;
   simulator?: BallSimulatorService;
   onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
@@ -48,6 +51,7 @@ export function createApp(deps: AppDeps = {}) {
   const summaryStore = deps.summaryStore ?? new PostgresInningsSummaryStore();
   const pushService = deps.pushService ?? new WicketPushService(new PostgresPushStore());
   const llm = deps.llm ?? new MultiProviderLlmClient();
+  const newsService = deps.newsService ?? new CricketNewsService(llm);
   const simulator = deps.simulator ?? new BallSimulatorService(matchStore);
 
   const allowedOrigins = env.corsOrigin
@@ -85,6 +89,7 @@ export function createApp(deps: AppDeps = {}) {
   });
 
   app.use("/api", createPushRouter(pushService));
+  app.use("/api/news", createNewsRouter(newsService));
   app.use(
     "/api/auth",
     createAuthRouter(userStore, {

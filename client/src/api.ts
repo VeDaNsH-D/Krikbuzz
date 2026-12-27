@@ -5,6 +5,7 @@ import type {
   LeaderboardEntry,
   MatchSummary,
   MetaOptions,
+  NewsHubPayload,
   PredictionRecord,
   RunsBucket,
   SimulatorConfig,
@@ -223,6 +224,16 @@ export const api = {
     return apiRequest<{ ok: boolean }>(`/api/matches/${encodeURIComponent(matchId)}/push/subscribe`, {
       method: "POST",
       body: JSON.stringify({ subscription }),
+    });
+  },
+
+  getNews() {
+    return apiRequest<NewsHubPayload>("/api/news");
+  },
+
+  refreshNews() {
+    return apiRequest<NewsHubPayload>("/api/news/refresh", {
+      method: "POST",
     });
   },
 };
