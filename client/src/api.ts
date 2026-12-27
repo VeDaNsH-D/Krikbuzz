@@ -110,6 +110,19 @@ export const api = {
     return apiRequest<{ user: User }>("/api/auth/me");
   },
 
+  getAuthConfig() {
+    return apiRequest<{ googleEnabled: boolean; googleClientId: string | null }>(
+      "/api/auth/config"
+    );
+  },
+
+  loginWithGoogle(credential: string) {
+    return apiRequest<{ token: string; user: User }>("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+  },
+
   listMatches() {
     return apiRequest<{ matches: MatchSummary[] }>("/api/matches");
   },

@@ -5,6 +5,7 @@ import {
   type InningsSummaryStore,
   PostgresInningsSummaryStore,
 } from "./ai/summaryStore.js";
+import type { GoogleTokenVerifier } from "./auth/google.js";
 import type { UserStore } from "./auth/types.js";
 import { PostgresUserStore } from "./auth/userStore.js";
 import { type ChatMessageRecord, type ChatStore, PostgresChatStore } from "./chat/store.js";
@@ -34,6 +35,8 @@ export interface AppDeps {
   simulator?: BallSimulatorService;
   onChatMessage?: (matchId: string, message: ChatMessageRecord) => void | Promise<void>;
   getRuntimeStats?: () => { instanceId: string; busKind: string; wsConnections: number };
+  googleClientId?: string;
+  verifyGoogle?: GoogleTokenVerifier;
 }
 
 export function createApp(deps: AppDeps = {}) {
@@ -82,7 +85,13 @@ export function createApp(deps: AppDeps = {}) {
   });
 
   app.use("/api", createPushRouter(pushService));
-  app.use("/api/auth", createAuthRouter(userStore));
+  app.use(
+    "/api/auth",
+    createAuthRouter(userStore, {
+      googleClientId: deps.googleClientId,
+      verifyGoogle: deps.verifyGoogle,
+    })
+  );
   app.use("/api/matches", createMatchesRouter(matchStore, simulator));
   app.use("/api/matches/:id", createPredictionsRouter(matchStore, predictionStore));
   app.use(

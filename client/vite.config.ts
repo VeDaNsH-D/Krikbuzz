@@ -3,12 +3,15 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  preview: {
+    port: 5173,
+  },
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:4000",
+      "/api": "http://localhost:3000",
       "/ws": {
-        target: "ws://localhost:4000",
+        target: "ws://localhost:3000",
         ws: true,
       },
     },

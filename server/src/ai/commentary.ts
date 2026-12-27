@@ -69,7 +69,7 @@ export async function generateBallCommentary(
         system:
           "You are a live cricket commentator. Write exactly one vivid, punchy sentence (max 24 words). Use ONLY the names, event, and numbers inside the Ball facts JSON. Never invent shot types if uncertain, fielding positions, ball speed, weather, or historical stats. No markdown or quotes.",
         temperature: 0.4,
-        maxTokens: 70,
+        maxTokens: 120,
         timeoutMs: 3500,
       }
     );

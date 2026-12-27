@@ -1,7 +1,10 @@
-import webpush from "web-push";
+import * as webpushMod from "web-push";
 import { env } from "../config/env.js";
 import type { BallRecord } from "../cricket/types.js";
 import { query } from "../db/pool.js";
+
+const webpush: typeof webpushMod =
+  (webpushMod as unknown as { default?: typeof webpushMod }).default ?? webpushMod;
 
 export interface PushSubscriptionPayload {
   endpoint: string;

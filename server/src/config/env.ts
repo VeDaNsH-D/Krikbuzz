@@ -19,7 +19,7 @@ function parseIntOr(value: string | undefined, fallback: number): number {
 
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? "development",
-  port: parseIntOr(process.env.PORT, 4000),
+  port: parseIntOr(process.env.PORT, 3000),
   instanceId: process.env.INSTANCE_ID ?? "api-1",
   corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
 
@@ -28,6 +28,7 @@ export const env = {
 
   jwtSecret: process.env.JWT_SECRET ?? "dev-only-insecure-secret-change-me",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
+  googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
 
   adminEmail: process.env.ADMIN_EMAIL ?? "admin@krikbuzz.live",
   adminPassword: process.env.ADMIN_PASSWORD ?? "admin1234",
@@ -38,7 +39,7 @@ export const env = {
   demoMatchFormat: process.env.DEMO_MATCH_FORMAT ?? "BLITZ_2",
 
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.0-flash",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite",
   groqApiKey: process.env.GROQ_API_KEY ?? "",
   groqModel: process.env.GROQ_MODEL ?? "llama-3.1-8b-instant",
 

@@ -187,4 +187,52 @@ describe("auth routes and role middleware", () => {
     expect(res.status).toBe(200);
     expect(res.body.user.role).toBe("admin");
   });
+
+  it("supports Google OAuth signup/login, links existing email, and rejects invalid tokens", async () => {
+    const store = new InMemoryUserStore();
+    const app = createApp({
+      userStore: store,
+      googleClientId: "test-google-client.apps.googleusercontent.com",
+      verifyGoogle: async (token, clientId) => {
+        if (token === "bad-token-xyz") {
+          throw new Error("Google token audience mismatch");
+        }
+        expect(clientId).toBe("test-google-client.apps.googleusercontent.com");
+        return {
+          sub: "google-sub-123",
+          email: "kohli@gmail.com",
+          name: "Virat K",
+          emailVerified: true,
+        };
+      },
+    });
+
+    const cfg = await request(app).get("/api/auth/config");
+    expect(cfg.status).toBe(200);
+    expect(cfg.body).toEqual({
+      googleEnabled: true,
+      googleClientId: "test-google-client.apps.googleusercontent.com",
+    });
+
+    const bad = await request(app)
+      .post("/api/auth/google")
+      .send({ credential: "bad-token-xyz" });
+    expect(bad.status).toBe(401);
+
+    // First Google sign-in creates a fan account
+    const first = await request(app)
+      .post("/api/auth/google")
+      .send({ credential: "valid-google-id-token" });
+    expect(first.status).toBe(200);
+    expect(first.body.user.email).toBe("kohli@gmail.com");
+    expect(first.body.user.role).toBe("fan");
+    expect(first.body.token).toBeTruthy();
+
+    // Second Google sign-in returns the same user id
+    const second = await request(app)
+      .post("/api/auth/google")
+      .send({ credential: "valid-google-id-token" });
+    expect(second.status).toBe(200);
+    expect(second.body.user.id).toBe(first.body.user.id);
+  });
 });

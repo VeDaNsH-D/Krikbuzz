@@ -13,7 +13,7 @@ function parseArg(name, fallback) {
   return fallback;
 }
 
-const baseUrl = parseArg("url", "ws://localhost:4000").replace(/\/$/, "");
+const baseUrl = parseArg("url", "ws://localhost:3000").replace(/\/$/, "");
 const matchId = parseArg("matchId", "demo");
 const clientCount = Number.parseInt(parseArg("clients", "50"), 10);
 const waitMs = Number.parseInt(parseArg("waitMs", "10000"), 10);

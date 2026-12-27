@@ -51,7 +51,7 @@ npm run db:seed --workspace=server
 # Terminal 1 — API + WebSocket hub + looping demo simulator
 npm run dev:server
 
-# Terminal 2 — Mobile-first React client (proxies /api & /ws to :4000)
+# Terminal 2 — Mobile-first React client (proxies /api & /ws to :3000)
 npm run dev:client
 ```
 
@@ -59,10 +59,10 @@ npm run dev:client
 With `REDIS_URL` set in `.env`:
 ```bash
 # Instance 1 (runs simulator)
-PORT=4000 INSTANCE_ID=api-1 SIMULATOR_ENABLED=true npm run dev:server
+PORT=3000 INSTANCE_ID=api-1 SIMULATOR_ENABLED=true npm run dev:server
 
 # Instance 2 (connects clients to the same Redis channel)
-PORT=4001 INSTANCE_ID=api-2 SIMULATOR_ENABLED=false npm run dev:server
+PORT=3001 INSTANCE_ID=api-2 SIMULATOR_ENABLED=false npm run dev:server
 ```
 Check `GET /api/health/runtime` on each port to confirm `busKind: "redis"` and active `wsConnections`.
 
@@ -96,7 +96,7 @@ npm test        # Unit, engine, WS 50-client, multi-instance, AI guard, and full
 npm run build
 
 # Benchmark 50 concurrent WebSocket clients against a running server
-npm run loadtest:ws -- --url ws://localhost:4000 --matchId demo --clients 50 --waitMs 10000
+npm run loadtest:ws -- --url ws://localhost:3000 --matchId demo --clients 50 --waitMs 10000
 ```
 
 ---
