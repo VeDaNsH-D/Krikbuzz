@@ -1,7 +1,8 @@
 /**
  * Standalone 50-client WebSocket fan-out & latency test.
  * Usage:
- *   node scripts/loadtest-ws.mjs --url ws://localhost:4000 --matchId demo --clients 50 --waitMs 10000
+ *   node scripts/loadtest-ws.mjs --url ws://localhost:3000 --matchId demo --clients 50 --waitMs 10000
+ *   node scripts/loadtest-ws.mjs --url wss://your-api.onrender.com --matchId demo --clients 50 --since 2750
  */
 import WebSocket from "ws";
 
@@ -17,15 +18,51 @@ const baseUrl = parseArg("url", "ws://localhost:3000").replace(/\/$/, "");
 const matchId = parseArg("matchId", "demo");
 const clientCount = Number.parseInt(parseArg("clients", "50"), 10);
 const waitMs = Number.parseInt(parseArg("waitMs", "10000"), 10);
+const rawSince = parseArg("since", null);
+
+async function resolveSinceSeq() {
+  if (rawSince !== null) {
+    const parsed = Number(rawSince);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      console.error(`Invalid --since value "${rawSince}". Expected a non-negative integer.`);
+      process.exit(1);
+    }
+    return parsed;
+  }
+
+  const httpBase = baseUrl.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
+  try {
+    const res = await fetch(`${httpBase}/api/matches`);
+    if (!res.ok) {
+      console.warn(`Could not fetch latest seq from ${httpBase}/api/matches (HTTP ${res.status}); defaulting to since=0.`);
+      return 0;
+    }
+    const data = await res.json();
+    const match = (data.matches ?? []).find((m) => m.id === matchId);
+    const seq = match?.lastSeq;
+    if (typeof seq === "number" && Number.isInteger(seq) && seq >= 0) {
+      return seq;
+    }
+    console.warn(`Match "${matchId}" not found or missing lastSeq; defaulting to since=0.`);
+    return 0;
+  } catch (err) {
+    console.warn(`Failed to fetch latest seq (${err instanceof Error ? err.message : err}); defaulting to since=0.`);
+    return 0;
+  }
+}
+
+const sinceSeq = await resolveSinceSeq();
 
 console.log(
-  `Connecting ${clientCount} clients to ${baseUrl}/ws?matchId=${matchId}&since=0 ...`
+  `Connecting ${clientCount} clients to ${baseUrl}/ws?matchId=${matchId}&since=${sinceSeq} ...`
 );
 
 const firstArrivalBySeq = new Map();
 const arrivalSpreads = new Map();
 const sockets = [];
 let opened = 0;
+let replayDoneCount = 0;
+let errorCount = 0;
 
 function percentile(sorted, p) {
   if (sorted.length === 0) return 0;
@@ -36,7 +73,9 @@ function percentile(sorted, p) {
 await new Promise((resolve) => {
   const start = Date.now();
   for (let i = 0; i < clientCount; i += 1) {
-    const ws = new WebSocket(`${baseUrl}/ws?matchId=${encodeURIComponent(matchId)}&since=0`);
+    const ws = new WebSocket(
+      `${baseUrl}/ws?matchId=${encodeURIComponent(matchId)}&since=${sinceSeq}`
+    );
     let replayed = false;
 
     ws.on("open", () => {
@@ -46,11 +85,16 @@ await new Promise((resolve) => {
       }
     });
 
+    ws.on("error", () => {
+      errorCount += 1;
+    });
+
     ws.on("message", (raw) => {
       try {
         const msg = JSON.parse(raw.toString());
         if (msg.type === "replay_complete") {
           replayed = true;
+          replayDoneCount += 1;
           return;
         }
         if (msg.type === "ball" && replayed && typeof msg.seq === "number") {
@@ -76,6 +120,8 @@ await new Promise((resolve) => {
 for (const ws of sockets) {
   ws.close();
 }
+
+console.log(`Clients summary: opened=${opened}/${clientCount} | replayDone=${replayDoneCount}/${clientCount} | errors=${errorCount}`);
 
 const seqs = Array.from(arrivalSpreads.keys()).sort((a, b) => a - b);
 if (seqs.length === 0) {
