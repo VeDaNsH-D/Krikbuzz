@@ -1,4 +1,4 @@
-const CACHE_NAME = "krikbuzz-shell-v2";
+const CACHE_NAME = "krikbuzz-shell-v3";
 const API_CACHE = "krikbuzz-api-v1";
 const APP_SHELL = [
   "/",
@@ -60,7 +60,23 @@ self.addEventListener("fetch", (event) => {
   // Skip other API routes
   if (url.pathname.startsWith("/api/")) return;
 
-  // Cache-first with network fallback for app shell & static assets
+  // Network-first for HTML navigation so deploys never get stuck on stale UI
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match("/index.html"))
+    );
+    return;
+  }
+
+  // Cache-first for static assets (posters, flags, logos, hashed bundles)
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
@@ -77,7 +93,7 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Bonus 3: Web Push notifications for wickets
+// Web Push notifications for wickets
 self.addEventListener("push", (event) => {
   let payload = { title: "WICKET!", body: "A wicket just fell on Krikbuzz Live.", matchId: "demo" };
   try {

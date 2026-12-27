@@ -2749,3 +2749,38 @@ textarea {
 [data-theme="light"] .hero-bg-img {
   filter: brightness(0.95);
 }
+
+/* Sachin Login Panel (unobstructed portrait + clean top badge) */
+.auth-art-sachin {
+  object-position: center 12%;
+  filter: saturate(1.06) brightness(0.9);
+}
+
+.auth-art-overlay-clean {
+  background:
+    linear-gradient(180deg, rgba(4, 14, 11, 0.45) 0%, rgba(4, 14, 11, 0.05) 35%, rgba(4, 14, 11, 0.25) 65%, rgba(4, 12, 10, 0.94) 100%);
+}
+
+.auth-art-top-badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.34rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(6, 16, 13, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.auth-art-top-badge img {
+  height: 16px;
+  width: auto;
+}

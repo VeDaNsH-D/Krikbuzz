@@ -8,11 +8,12 @@ const TEAM_GLOW: Record<string, string> = {
   AUS: "#d9a914",
   ENG: "#c92b2b",
   SA: "#0d8a50",
-  MI: "#0059b3",
-  CSK: "#eab308",
+  NZ: "#2d3b45",
+  PAK: "#107a42",
+  SL: "#193c8a",
 };
 
-const TEAMS = ["ALL", "IND", "AUS", "ENG", "SA", "MI", "CSK"];
+const TEAMS = ["ALL", "IND", "AUS", "ENG", "SA", "NZ", "PAK", "SL"];
 const ROLES = ["all", "Batter", "Bowler", "All-rounder", "WK-Batter"];
 
 function calcAge(dob: string): number | null {
@@ -244,8 +245,10 @@ export function PlayersView() {
               key={t}
               type="button"
               className={`chip ${team === t ? "active-chip" : ""}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
               onClick={() => setTeam(t)}
             >
+              {t !== "ALL" && <TeamBadge short={t} size="sm" />}
               {t}
             </button>
           ))}

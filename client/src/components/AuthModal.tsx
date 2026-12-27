@@ -171,20 +171,18 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
           ✕
         </button>
 
-        {/* Left cricket artwork panel (split layout inspired by reference) */}
+        {/* Left cricket artwork panel (iconic Sachin Tendulkar photo) */}
         <div className="auth-art-panel" aria-hidden="true">
           <img
-            src="/posters/ind-aus.jpg"
+            src="/brand/login-sachin.jpg"
             alt=""
-            className="auth-art-bg"
+            className="auth-art-bg auth-art-sachin"
           />
-          <div className="auth-art-overlay" />
+          <div className="auth-art-overlay auth-art-overlay-clean" />
 
-          <div className="auth-art-center">
-            <span className="auth-art-bigtext">LIVE CRICKET</span>
-            <div className="auth-art-orb">
-              <img src="/brand/krikbuzz-mark.svg" alt="" />
-            </div>
+          <div className="auth-art-top-badge">
+            <img src="/brand/krikbuzz-mark.svg" alt="" />
+            <span>KRIKBUZZ LIVE</span>
           </div>
 
           <div className="auth-art-copy">

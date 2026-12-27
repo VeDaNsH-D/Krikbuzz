@@ -3,21 +3,32 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { aggregatePlayerStats, PLAYERS_DATA } from "./data.js";
 
-describe("players API", () => {
-  it("lists all players and filters by team/search", async () => {
+describe("international players API", () => {
+  it("contains full 11+ international squads only (no franchise teams)", async () => {
     const app = createApp();
     const all = await request(app).get("/api/players");
     expect(all.status).toBe(200);
     expect(all.body.players.length).toBe(PLAYERS_DATA.length);
 
-    const ind = await request(app).get("/api/players?team=IND");
-    expect(ind.status).toBe(200);
-    expect(ind.body.players.every((p: { teamShort: string }) => p.teamShort === "IND")).toBe(true);
+    const allowedTeams = ["IND", "AUS", "ENG", "SA", "NZ", "PAK", "SL"];
+    for (const code of allowedTeams) {
+      const count = PLAYERS_DATA.filter((p) => p.teamShort === code).length;
+      expect(count).toBeGreaterThanOrEqual(11);
+    }
 
-    const search = await request(app).get("/api/players?q=kohli");
+    // No franchise team codes
+    expect(
+      PLAYERS_DATA.some((p) => (p.teamShort as string) === "MI" || (p.teamShort as string) === "CSK")
+    ).toBe(false);
+
+    const pak = await request(app).get("/api/players?team=PAK");
+    expect(pak.status).toBe(200);
+    expect(pak.body.players.length).toBeGreaterThanOrEqual(11);
+
+    const search = await request(app).get("/api/players?q=williamson");
     expect(search.status).toBe(200);
     expect(search.body.players).toHaveLength(1);
-    expect(search.body.players[0].slug).toBe("virat-kohli");
+    expect(search.body.players[0].teamShort).toBe("NZ");
   });
 
   it("computes accurate aggregate career stats across formats", () => {

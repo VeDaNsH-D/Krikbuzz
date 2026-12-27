@@ -192,7 +192,7 @@ export interface FormatStatLine {
 export interface PlayerProfile {
   slug: string;
   name: string;
-  teamShort: "IND" | "AUS" | "ENG" | "SA" | "MI" | "CSK";
+  teamShort: "IND" | "AUS" | "ENG" | "SA" | "NZ" | "PAK" | "SL";
   nationality: string;
   dob: string;
   role: "Batter" | "Bowler" | "All-rounder" | "WK-Batter";
