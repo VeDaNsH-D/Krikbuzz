@@ -11,6 +11,7 @@ import { AskTab } from "./components/AskTab";
 import { AuthModal } from "./components/AuthModal";
 import { BallFeed } from "./components/BallFeed";
 import { ChatTab } from "./components/ChatTab";
+import { HomeHero } from "./components/HomeHero";
 import { MatchStrip } from "./components/MatchStrip";
 import { NewsHub } from "./components/NewsHub";
 import { PredictionsTab } from "./components/PredictionsTab";
@@ -29,8 +30,10 @@ import type {
 } from "./types";
 
 type ActiveTab = "feed" | "predict" | "chat" | "ask";
+type AppView = "home" | "match";
 
 export function App() {
+  const [view, setView] = useState<AppView>("home");
   const [user, setUser] = useState<User | null>(null);
   const [showAuth, setShowAuth] = useState(false);
 
@@ -278,9 +281,24 @@ export function App() {
   }
 
   function jumpToSection(sectionId: string, nextTab?: ActiveTab) {
-    if (nextTab) setTab(nextTab);
-    const el = document.getElementById(sectionId);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (nextTab) {
+      setTab(nextTab);
+      setView("match");
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+      return;
+    }
+    setView("home");
+    window.setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  }
+
+  function openLiveMatch(id: string) {
+    setMatchId(id);
+    setView("match");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -288,18 +306,35 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="row" style={{ gap: "1.1rem", flexWrap: "nowrap" }}>
-            <div className="brand">
+            <button
+              type="button"
+              className="brand brand-btn"
+              onClick={() => {
+                setView("home");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
               <span className="brand-mark" aria-hidden="true">
                 K
               </span>
               <span>krikbuzz</span>
-            </div>
+            </button>
 
             <nav className="top-nav" aria-label="Primary navigation">
               <button
                 type="button"
-                className="top-nav-link"
-                onClick={() => jumpToSection("live-centre", "feed")}
+                className={`top-nav-link ${view === "home" ? "active" : ""}`}
+                onClick={() => {
+                  setView("home");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                Home
+              </button>
+              <button
+                type="button"
+                className={`top-nav-link ${view === "match" ? "active" : ""}`}
+                onClick={() => openLiveMatch(matchId)}
               >
                 Live Scores
               </button>
@@ -376,116 +411,152 @@ export function App() {
         </div>
       </header>
 
-      <MatchStrip
-        matches={matches}
-        selectedId={matchId}
-        onSelect={(id) => {
-          setMatchId(id);
-          jumpToSection("live-centre");
-        }}
-      />
+      {view === "home" ? (
+        <>
+          <HomeHero
+            matches={matches}
+            activeMatchId={matchId}
+            user={user}
+            onWatchMatch={openLiveMatch}
+            onSelectMatch={setMatchId}
+            onOpenLogin={() => setShowAuth(true)}
+            onJumpSection={(id) => jumpToSection(id)}
+          />
 
-      <main className="page-container">
-        <div id="live-centre" className="layout">
-          <div className="stack">
-            {loadingMatches ? (
-              <div className="card empty-state">Loading live matches...</div>
-            ) : loadError && !activeMatch ? (
-              <div className="card">
-                <div className="alert alert-error" role="alert">
-                  {loadError}
-                </div>
-                <button type="button" className="btn btn-primary" onClick={() => fetchMatches()}>
-                  Retry
-                </button>
+          <MatchStrip
+            matches={matches}
+            selectedId={matchId}
+            onSelect={openLiveMatch}
+          />
+
+          <main className="page-container">
+            <NewsHub />
+          </main>
+        </>
+      ) : (
+        <>
+          <MatchStrip
+            matches={matches}
+            selectedId={matchId}
+            onSelect={(id) => setMatchId(id)}
+          />
+
+          <main className="page-container">
+            <div style={{ paddingTop: "0.75rem" }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-ghost"
+                onClick={() => {
+                  setView("home");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                ← Back to Home
+              </button>
+            </div>
+
+            <div id="live-centre" className="layout" style={{ paddingTop: "0.45rem" }}>
+              <div className="stack">
+                {loadingMatches ? (
+                  <div className="card empty-state">Loading live matches...</div>
+                ) : loadError && !activeMatch ? (
+                  <div className="card">
+                    <div className="alert alert-error" role="alert">
+                      {loadError}
+                    </div>
+                    <button type="button" className="btn btn-primary" onClick={() => fetchMatches()}>
+                      Retry
+                    </button>
+                  </div>
+                ) : activeMatch && scorecard ? (
+                  <Scoreboard
+                    match={activeMatch}
+                    scorecard={scorecard}
+                    summaries={summaries}
+                    isOfflineCached={offlineCached}
+                  />
+                ) : (
+                  <div className="card empty-state">No live matches available yet.</div>
+                )}
+
+                {user?.role === "admin" && activeMatch && (
+                  <AdminPanel
+                    match={activeMatch}
+                    onMatchesChanged={(selectId) => void fetchMatches(selectId)}
+                  />
+                )}
               </div>
-            ) : activeMatch && scorecard ? (
-              <Scoreboard
-                match={activeMatch}
-                scorecard={scorecard}
-                summaries={summaries}
-                isOfflineCached={offlineCached}
-              />
-            ) : (
-              <div className="card empty-state">No live matches available yet.</div>
-            )}
 
-            {user?.role === "admin" && activeMatch && (
-              <AdminPanel
-                match={activeMatch}
-                onMatchesChanged={(selectId) => void fetchMatches(selectId)}
-              />
-            )}
-          </div>
+              <section className="card" aria-label="Match centre panels">
+                <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "feed"}
+                    className={`tab-btn ${tab === "feed" ? "active" : ""}`}
+                    onClick={() => setTab("feed")}
+                  >
+                    Feed
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "predict"}
+                    className={`tab-btn ${tab === "predict" ? "active" : ""}`}
+                    onClick={() => setTab("predict")}
+                  >
+                    Predict
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "chat"}
+                    className={`tab-btn ${tab === "chat" ? "active" : ""}`}
+                    onClick={() => setTab("chat")}
+                  >
+                    Chat
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "ask"}
+                    className={`tab-btn ${tab === "ask" ? "active" : ""}`}
+                    onClick={() => setTab("ask")}
+                  >
+                    Ask AI
+                  </button>
+                </div>
 
-          <section className="card" aria-label="Match centre panels">
-            <div className="tabs" role="tablist" aria-label="Match views" style={{ marginBottom: "0.9rem" }}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "feed"}
-                className={`tab-btn ${tab === "feed" ? "active" : ""}`}
-                onClick={() => setTab("feed")}
-              >
-                Feed
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "predict"}
-                className={`tab-btn ${tab === "predict" ? "active" : ""}`}
-                onClick={() => setTab("predict")}
-              >
-                Predict
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "chat"}
-                className={`tab-btn ${tab === "chat" ? "active" : ""}`}
-                onClick={() => setTab("chat")}
-              >
-                Chat
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "ask"}
-                className={`tab-btn ${tab === "ask" ? "active" : ""}`}
-                onClick={() => setTab("ask")}
-              >
-                Ask AI
-              </button>
+                <div role="tabpanel">
+                  {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
+                  {tab === "predict" && (
+                    <PredictionsTab
+                      matchId={matchId}
+                      user={user}
+                      nextOpenOver={nextOpenOver}
+                      myPredictions={myPredictions}
+                      leaderboard={leaderboard}
+                      onPredicted={() => void fetchPredictions()}
+                      onRequireLogin={() => setShowAuth(true)}
+                    />
+                  )}
+                  {tab === "chat" && (
+                    <ChatTab
+                      matchId={matchId}
+                      user={user}
+                      messages={chatMessages}
+                      onRequireLogin={() => setShowAuth(true)}
+                    />
+                  )}
+                  {tab === "ask" && <AskTab matchId={matchId} />}
+                </div>
+              </section>
             </div>
 
-            <div role="tabpanel">
-              {tab === "feed" && <BallFeed balls={balls} loading={loadingBalls} />}
-              {tab === "predict" && (
-                <PredictionsTab
-                  matchId={matchId}
-                  user={user}
-                  nextOpenOver={nextOpenOver}
-                  myPredictions={myPredictions}
-                  leaderboard={leaderboard}
-                  onPredicted={() => void fetchPredictions()}
-                  onRequireLogin={() => setShowAuth(true)}
-                />
-              )}
-              {tab === "chat" && (
-                <ChatTab
-                  matchId={matchId}
-                  user={user}
-                  messages={chatMessages}
-                  onRequireLogin={() => setShowAuth(true)}
-                />
-              )}
-              {tab === "ask" && <AskTab matchId={matchId} />}
-            </div>
-          </section>
-        </div>
-
-        <NewsHub />
-      </main>
+            <NewsHub />
+          </main>
+        </>
+      )}
 
       {showAuth && (
         <AuthModal

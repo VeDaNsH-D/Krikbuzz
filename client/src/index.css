@@ -1332,3 +1332,284 @@ textarea {
   color: #eef7f4;
   margin-bottom: 0.25rem;
 }
+
+/* JioHotstar-style Auto-Scrolling Poster Hero */
+.brand-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.top-nav-link.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.hero-stage {
+  position: relative;
+  min-height: 440px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: #040c0a;
+}
+
+@media (min-width: 960px) {
+  .hero-stage {
+    min-height: 520px;
+  }
+}
+
+.hero-bg-stack {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.hero-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 0.9s ease, transform 6s ease-out;
+}
+
+.hero-bg-img.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hero-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(4, 12, 10, 0.94) 0%, rgba(4, 14, 11, 0.72) 42%, rgba(4, 12, 10, 0.22) 100%),
+    linear-gradient(0deg, rgba(6, 16, 13, 0.96) 0%, rgba(6, 16, 13, 0.18) 45%, rgba(6, 16, 13, 0.25) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 1220px;
+  margin: 0 auto;
+  min-height: 440px;
+  padding: 2rem 1rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.5rem;
+}
+
+@media (min-width: 960px) {
+  .hero-content {
+    min-height: 520px;
+    padding: 2.5rem 1.25rem 2.25rem;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.hero-left {
+  max-width: 600px;
+}
+
+.hero-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+}
+
+.hero-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 66, 72, 0.22);
+  border: 1px solid rgba(255, 90, 95, 0.65);
+  color: #ffb2b5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.hero-live-badge .conn-dot {
+  background: #ff5a5f;
+  box-shadow: 0 0 8px #ff5a5f;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.hero-format-pill {
+  padding: 0.26rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(13, 29, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #dceee7;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hero-title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(2.15rem, 5vw, 3.65rem);
+  font-weight: 900;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.hero-subline {
+  margin: 0 0 1.25rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: #d6ebe3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.hero-watch-btn {
+  padding: 0.72rem 1.35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #031a12;
+  font-size: 0.94rem;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 212, 143, 0.35);
+}
+
+.hero-watch-btn:hover:not(:disabled) {
+  background: #1de4a2;
+  border-color: #1de4a2;
+}
+
+.hero-ghost-btn {
+  padding: 0.72rem 1.2rem;
+  border-radius: 999px;
+  background: rgba(13, 29, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.hero-ghost-btn:hover:not(:disabled) {
+  background: rgba(18, 42, 34, 0.9);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* Floating poster switcher card (bottom-right) */
+.hero-floating-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 0.85rem;
+  border-radius: 18px;
+  background: rgba(8, 22, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+}
+
+.hero-float-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  margin-bottom: 0.35rem;
+}
+
+.hero-float-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hero-float-teams {
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.hero-poster-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+}
+
+.hero-poster-thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  background: #071410;
+  opacity: 0.7;
+  transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.hero-poster-thumb:hover {
+  opacity: 1;
+}
+
+.hero-poster-thumb.active {
+  opacity: 1;
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.hero-poster-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-thumb-label {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 0.22rem 0.25rem;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.88), transparent);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-thumb-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  animation: heroProgress 5s linear forwards;
+}
+
+@keyframes heroProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
