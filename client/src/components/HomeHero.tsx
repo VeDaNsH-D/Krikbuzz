@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MatchSummary, User } from "../types";
+import { TeamBadge } from "./TeamBadge";
 
 const POSTER_MAP: Record<string, string> = {
   demo: "/posters/ind-aus.jpg",
@@ -158,8 +159,12 @@ export function HomeHero({
 
             {current && sc && (
               <div className="hero-float-score tabular">
-                <span className="hero-float-teams">
-                  {current.teamAShort} <span className="muted">vs</span> {current.teamBShort}
+                <span className="hero-float-teams row" style={{ gap: "0.35rem" }}>
+                  <TeamBadge short={current.teamAShort} size="sm" />
+                  <span>{current.teamAShort}</span>
+                  <span className="muted" style={{ fontWeight: 500, fontSize: "0.75rem" }}>vs</span>
+                  <TeamBadge short={current.teamBShort} size="sm" />
+                  <span>{current.teamBShort}</span>
                 </span>
                 <strong>
                   {sc.battingTeamShort} {sc.runs}/{sc.wickets}{" "}

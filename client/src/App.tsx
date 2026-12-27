@@ -226,7 +226,8 @@ export function App() {
       ) {
         new Notification(`WICKET! ${snap.battingTeamShort} ${snap.runs}/${snap.wickets}`, {
           body: `${ball.dismissedBatter ?? ball.batter} out (${ball.wicketType ?? "wicket"}) · b ${ball.bowler}`,
-          icon: "/icon.svg",
+          icon: "/brand/krikbuzz-logo.png",
+          badge: "/brand/krikbuzz-mark.svg",
           tag: `wicket-${ball.matchId}`,
         });
       }
@@ -314,10 +315,12 @@ export function App() {
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             >
-              <span className="brand-mark" aria-hidden="true">
-                K
-              </span>
-              <span>krikbuzz</span>
+              <img
+                src="/brand/krikbuzz-mark.svg"
+                alt="Krikbuzz Live logo"
+                className="brand-logo-mark"
+              />
+              <span>Krikbuzz</span>
             </button>
 
             <nav className="top-nav" aria-label="Primary navigation">

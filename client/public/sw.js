@@ -1,6 +1,18 @@
-const CACHE_NAME = "krikbuzz-shell-v1";
+const CACHE_NAME = "krikbuzz-shell-v2";
 const API_CACHE = "krikbuzz-api-v1";
-const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
+const APP_SHELL = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/brand/krikbuzz-logo.png",
+  "/brand/krikbuzz-mark.svg",
+  "/teams/ind.svg",
+  "/teams/aus.svg",
+  "/teams/eng.svg",
+  "/teams/sa.svg",
+  "/teams/mi.svg",
+  "/teams/csk.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -79,8 +91,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/brand/krikbuzz-logo.png",
+      badge: "/brand/krikbuzz-mark.svg",
       tag: `wicket-${payload.matchId}`,
       renotify: true,
       data: { url: "/" },

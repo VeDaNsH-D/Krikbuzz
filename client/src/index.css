@@ -865,7 +865,7 @@ textarea {
 
 @media (min-width: 960px) {
   .carousel-outer {
-    padding: 0.9rem 1.25rem;
+    padding: 0.9rem 3.25rem;
   }
 }
 
@@ -909,10 +909,10 @@ textarea {
     background: #0f3327;
   }
   .carousel-arrow.left {
-    left: 6px;
+    left: 10px;
   }
   .carousel-arrow.right {
-    right: 6px;
+    right: 10px;
   }
 }
 
@@ -1607,6 +1607,31 @@ textarea {
   height: 2px;
   background: var(--accent);
   animation: heroProgress 5s linear forwards;
+}
+
+.team-flag-img {
+  display: block;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+  background: #0d1d18;
+}
+
+.brand-logo-mark {
+  height: 26px;
+  width: auto;
+  display: block;
+}
+
+.auth-brand-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px;
+  flex-shrink: 0;
 }
 
 @keyframes heroProgress {

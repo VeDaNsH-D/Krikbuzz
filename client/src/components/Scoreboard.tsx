@@ -1,4 +1,5 @@
 import type { InningsSummary, MatchSummary, ScoreSnapshot } from "../types";
+import { TeamBadge } from "./TeamBadge";
 
 export function pillTone(label: string): string {
   if (label.includes("W") && !label.includes("Wd")) return "wicket";
@@ -42,8 +43,11 @@ export function Scoreboard({
 
       <div className="score-main">
         <div>
-          <div className="team-title">
-            {scorecard.battingTeam} ({scorecard.battingTeamShort}) · Inn {scorecard.innings}
+          <div className="team-title row" style={{ gap: "0.45rem" }}>
+            <TeamBadge short={scorecard.battingTeamShort} size="md" />
+            <span>
+              {scorecard.battingTeam} ({scorecard.battingTeamShort}) · Inn {scorecard.innings}
+            </span>
           </div>
           <div className="tabular">
             <span className="score-digits">

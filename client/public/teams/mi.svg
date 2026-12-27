@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 44">
+  <defs>
+    <linearGradient id="miBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b4ea2"/>
+      <stop offset="100%" stop-color="#042654"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="44" rx="6" fill="url(#miBg)"/>
+  <circle cx="32" cy="22" r="16" fill="none" stroke="#f5b82e" stroke-width="2.2" stroke-dasharray="3 2.5" opacity="0.9"/>
+  <text x="32" y="28.5" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="18" letter-spacing="0.5" fill="#ffd24c">MI</text>
+</svg>

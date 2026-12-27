@@ -156,9 +156,16 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
     >
       <div className="modal-card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: "0.75rem" }}>
-          <h2 id="auth-modal-title" style={{ margin: 0, fontSize: "1.15rem" }}>
-            {mode === "login" ? "Log in to Krikbuzz" : "Join Krikbuzz Live"}
-          </h2>
+          <div className="row" style={{ gap: "0.55rem" }}>
+            <img
+              src="/brand/krikbuzz-logo.png"
+              alt="Krikbuzz logo"
+              className="auth-brand-logo"
+            />
+            <h2 id="auth-modal-title" style={{ margin: 0, fontSize: "1.1rem" }}>
+              {mode === "login" ? "Log in to Krikbuzz" : "Join Krikbuzz Live"}
+            </h2>
+          </div>
           <button
             type="button"
             className="btn btn-sm btn-ghost"

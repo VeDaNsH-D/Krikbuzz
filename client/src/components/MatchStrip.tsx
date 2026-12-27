@@ -1,31 +1,6 @@
 import { useRef } from "react";
 import type { MatchSummary } from "../types";
-
-const TEAM_COLORS: Record<string, { bg: string; fg: string; code: string }> = {
-  IND: { bg: "#1d5fd1", fg: "#ffffff", code: "IN" },
-  AUS: { bg: "#e5b81a", fg: "#132018", code: "AU" },
-  ENG: { bg: "#cf2e2e", fg: "#ffffff", code: "EN" },
-  SA: { bg: "#0d7a47", fg: "#f7d44c", code: "SA" },
-  MI: { bg: "#0055a5", fg: "#f7d44c", code: "MI" },
-  CSK: { bg: "#f4c414", fg: "#14213d", code: "CS" },
-};
-
-function TeamBadge({ short }: { short: string }) {
-  const style = TEAM_COLORS[short.toUpperCase()] ?? {
-    bg: "#1e3a30",
-    fg: "#e8f5f0",
-    code: short.slice(0, 2).toUpperCase(),
-  };
-  return (
-    <span
-      className="team-badge"
-      style={{ background: style.bg, color: style.fg }}
-      aria-hidden="true"
-    >
-      {style.code}
-    </span>
-  );
-}
+import { TeamBadge } from "./TeamBadge";
 
 function formatTickerText(m: MatchSummary): string {
   const s = m.scorecard;
